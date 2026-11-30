@@ -2,20 +2,19 @@
 *`@file`* `validation/require/_string`
 """
 
-from typing import (Any, TypeVar)
-from enum import StrEnum
+from typing import (TypeVar)
 from lute import LogMsg
 from pyqi.utils.module import export
 from .. import guard
 
-# StringT = TypeVar('StringT', bound=str | StrEnum)
+StringT = TypeVar('StringT', bound=str)
 
 
 def non_empty_string(
-    value: Any, 
+    value: StringT, 
     /,
     name: str='arg',
-) -> str:
+) -> StringT:
     if (not guard.is_non_empty_string(value)):
         raise ValueError(LogMsg.bad_arg(
             value, name, "Non-empty string is required", str
