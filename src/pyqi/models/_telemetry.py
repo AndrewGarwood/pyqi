@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 from json import dumps
 import time
 from ..utils import export
@@ -16,10 +16,10 @@ class Telemetry:
     - *`@method`* `start()` sets `_started_at` and `_started_monotonic` 
     - *`@method`* `stop()` sets `_ended_at` and `_ended_monotonic`
     """
-    _started_at: Optional[datetime] = None
-    _ended_at: Optional[datetime] = None
-    _started_monotonic: Optional[float] = None
-    _ended_monotonic: Optional[float] = None
+    _started_at: datetime | None = None
+    _ended_at: datetime | None = None
+    _started_monotonic: float | None = None
+    _ended_monotonic: float | None = None
 
     def start(self) -> None:
         if self._started_monotonic is not None:
@@ -42,7 +42,25 @@ class Telemetry:
         self._ended_at = None
         self._started_monotonic = None
         self._ended_monotonic = None
+    
+    @property
+    def started_at(self) -> datetime:
+        """
+        *`@raises`* `RuntimeError` if `self.start()` has not been called
+        """
+        if (not self._started_at):
+            raise RuntimeError("Telemetry has not been started")
+        return self._started_at
 
+    @property
+    def ended_at(self) -> datetime:
+        """
+        *`@raises`* `RuntimeError` if `self.stop()` has not been called
+        """
+        if (not self._ended_at):
+            raise RuntimeError("Telemetry has not been stopped")
+        return self._ended_at
+    
     @property
     def running(self) -> bool:
         return (
@@ -51,7 +69,7 @@ class Telemetry:
         )
 
     @property
-    def elapsed(self) -> Optional[float]:
+    def elapsed(self) -> float | None:
         """ 
         *`@returns`* `(self._ended_monotonic or time.monotonic()) - (self._started_monotonic)`
         - or `None` `if self._started_monotonic is None`

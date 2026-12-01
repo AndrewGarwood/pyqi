@@ -5,7 +5,7 @@ import time, shutil, os
 from pathlib import Path
 from pyqi.utils.module import export
 from lute import get_logger, LogMsg
-from ._path import (to_path, is_dir, is_file)
+from ._path import (to_path, is_dir)
 from .types import (StrPath)
 
 mlog = get_logger(__file__)
@@ -63,7 +63,11 @@ def dir_is_writable(
 
 
 def empty_dir(dir: StrPath, /):
-    """ clear dir contents """
+    """ 
+    - clear dir contents
+    - *`@returns`* `bool` = whether `dir` is empty after removing content
+        - `False` if `dir` is not a directory
+    """
     dir = to_path(dir)
     if (not dir.is_dir()): 
         return False
@@ -74,6 +78,12 @@ def empty_dir(dir: StrPath, /):
             item.unlink()
     time.sleep(1)
     return (not os.listdir(dir))
+
+def list_dir(dir: StrPath, /) -> list[str]:
+    """
+    *`@returns`* `os.listdir(dir)`
+    """
+    return os.listdir(dir)
 
 
 def copy_dir(
@@ -98,10 +108,30 @@ def copy_dir(
     shutil.copytree(src, target)
     return target
 
+def move_dir(src: StrPath, dst: Path, /,):
+    """
+    - wrapper for `shutil.move()`
+    - *`@raises`* `FileExistsError` if `dst` is an existing directory or file
+    """
+    src = to_path(src)
+    dst = to_path(dst)
+    if (dst.exists()):
+        raise FileExistsError(LogMsg(
+            f"Unable to move directory because destination already exists",
+            src=str(src),
+            dst=str(dst),
+            is_dir=dst.is_dir(),
+            is_file=dst.is_file()
+        ))
+    shutil.move(src, dst)
+    return dst
+
 
 __all__ = export(
     ensure_dir_exists, 
     dir_is_writable, 
     empty_dir, 
-    copy_dir
+    copy_dir,
+    list_dir,
+    move_dir
 )

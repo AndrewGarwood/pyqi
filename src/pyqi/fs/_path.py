@@ -57,7 +57,7 @@ def to_path(
         else p
     )
 
-def is_file(p: StrPath, /, absolute: bool=False) -> bool:
+def is_file(p: StrPath, /, absolute: bool=False) -> bool: # unnecessary/redundant since Path.exists() is sufficient
     """ *`@returns`* `p.is_file() and (not absolute or p.is_absolute())` """
     p = to_path(p or '')
 
@@ -65,8 +65,10 @@ def is_file(p: StrPath, /, absolute: bool=False) -> bool:
         p.is_file() 
         and (not absolute or p.is_absolute()))
 
-def is_dir(p: StrPath, /, absolute: bool=False) -> bool:
-    """ *`@returns`* `str(p) != "." and p.is_dir() and (not absolute or p.is_absolute())` """
+def is_dir(p: StrPath, /, absolute: bool=False) -> bool: # unnecessary/redundant since Path.exists() is sufficient
+    """ 
+    *`@returns`* `str(p) != "." and p.is_dir() and (not absolute or p.is_absolute())` 
+    """
     p = to_path(p or '')
     return (
         str(p) != "." 
@@ -75,6 +77,9 @@ def is_dir(p: StrPath, /, absolute: bool=False) -> bool:
     )
 
 def home() -> Path:
+    """
+    *`@returns`* `Path.home()`
+    """
     return Path.home()
 
 def lname(
@@ -178,16 +183,17 @@ def is_nonlocal(
     *condition: Callable[[str], bool]
 ) -> bool:
     """ 
-    - `i.e. should_stage_file`
     
     *`@param`* `condition`
         - e.g. `condition = Function.Partial(String.contains, 'onedrive - ', ignore_case=True)`
-    *`@returns`* 
-        - `String.startswith(str(p).casefold(), ("http://", "https://"))` or `any` conditions satisfied
-        - `len(condition)=0` -> only check `if startswith(...)`
+    *`@returns`* `bool`
+        - `String.contains(str(p).casefold(), ("http://", "https://"))` or `any` conditions satisfied
+        - `len(condition)=0` -> only check `if contains(...)`
+    
+    - motivation: decide whether to stage a file
     """
     return (
-        String.startswith(str(p).casefold(), ("http://", "https://"))
+        String.contains(str(p).casefold(), ("http://", "https://"))
         or (
             any(c(str(p)) for c in condition) if condition 
             else False

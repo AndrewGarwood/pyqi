@@ -83,6 +83,13 @@ def find_file(
                 f"Found multiple ({len(candidates)}) files & {require_unique=}"
             )
         return candidates[0]
+    except FileNotFoundError as e:
+        e.add_note(str(LogMsg("context: ",
+            parent=str(parent),
+            target_ext=str(target_ext),
+            recursive=recursive,
+        )))
+        raise e
     except Exception as e:
         raise RuntimeError(LogMsg.err(
             e,
@@ -166,7 +173,7 @@ def get_timesorted_directories(
                 ))
             except Exception: pass
     if not dated_dirs:
-        raise RuntimeError(LogMsg(
+        raise FileNotFoundError(LogMsg(
             "No dated dirs found under parent", 
             parent=str(parent)
         ))
@@ -201,7 +208,7 @@ def get_timesorted_files(
         except Exception:
             pass
     if not dated_files:
-        raise RuntimeError(LogMsg(
+        raise FileNotFoundError(LogMsg(
             f"No dated files found under {parent=}",
             filter_fn=annotate(filter_fn),
             target_ext=str(target_ext),
