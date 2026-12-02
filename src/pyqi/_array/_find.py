@@ -7,7 +7,6 @@ from typing import (
     Callable, Literal, Optional, TypeVar, overload
 )
 from lute import (LogMsg, annotate)
-from ..utils.module import export
 
 T = TypeVar('T')
 U = TypeVar('U')
@@ -85,4 +84,4 @@ def find(
     return None if not matched else matched[0]
 
 
-__all__ = export(find)
+__all__ = ["find"]
