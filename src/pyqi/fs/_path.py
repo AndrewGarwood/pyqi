@@ -35,7 +35,7 @@ def normalized(path: StrPath, /):
 
 
 def to_path(
-    p: StrPath | PurePath, 
+    path: StrPath | PurePath, 
     /, 
     expanduser: bool | Literal['auto']='auto', 
     resolve: bool=False
@@ -47,7 +47,7 @@ def to_path(
     - `elif resolve: return p.resolve()`
     - `else p`
     """
-    p = Path(p) if not isinstance(p, Path) else p
+    p = Path(path) if not isinstance(path, Path) else path
     should_expand = (
         (expanduser=='auto' or expanduser) and str(p).startswith('~')
     )
@@ -57,19 +57,19 @@ def to_path(
         else p
     )
 
-def is_file(p: StrPath, /, absolute: bool=False) -> bool: # unnecessary/redundant since Path.exists() is sufficient
+def is_file(path: StrPath, /, absolute: bool=False) -> bool: # unnecessary/redundant since Path.exists() is sufficient
     """ *`@returns`* `p.is_file() and (not absolute or p.is_absolute())` """
-    p = to_path(p or '')
+    p = to_path(path or '')
 
     return (
         p.is_file() 
         and (not absolute or p.is_absolute()))
 
-def is_dir(p: StrPath, /, absolute: bool=False) -> bool: # unnecessary/redundant since Path.exists() is sufficient
+def is_dir(path: StrPath, /, absolute: bool=False) -> bool: # unnecessary/redundant since Path.exists() is sufficient
     """ 
     *`@returns`* `str(p) != "." and p.is_dir() and (not absolute or p.is_absolute())` 
     """
-    p = to_path(p or '')
+    p = to_path(path or '')
     return (
         str(p) != "." 
         and p.is_dir() 
@@ -83,7 +83,7 @@ def home() -> Path:
     return Path.home()
 
 def lname(
-    p: StrPath, 
+    path: StrPath, 
     /, 
     prefix: Optional[Literal['~', '$', '...'] | str]='~',
     depth: int=2,
@@ -93,7 +93,7 @@ def lname(
     *`@returns`* `f"{prefix}{sep}{sep.join(p.parts[depth:])}"` 
     where `depth = -1 * max(abs(depth), 1)`
     """
-    p = to_path(p)
+    p = to_path(path)
     prefix = '' if prefix is None else prefix
     depth = -1 * max(abs(depth), 1)
     return f"{prefix}{sep}{sep.join(p.parts[depth:])}"
@@ -178,7 +178,7 @@ def dated_filename(
     return f"{_datestamp}_{filename}" if filename != ext else f"{_datestamp}{ext}"
 
 def is_nonlocal(
-    p: StrPath,
+    path: StrPath,
     /,
     *condition: Callable[[str], bool]
 ) -> bool:
@@ -187,15 +187,16 @@ def is_nonlocal(
     *`@param`* `condition`
         - e.g. `condition = Function.Partial(String.contains, 'onedrive - ', ignore_case=True)`
     *`@returns`* `bool`
-        - `String.contains(str(p).casefold(), ("http://", "https://"))` or `any` conditions satisfied
+        - `String.contains(str(pathstr).casefold(), ("http://", "https://"))` or `any` conditions satisfied
         - `len(condition)=0` -> only check `if contains(...)`
     
     - motivation: decide whether to stage a file
     """
+    pathstr = str(path)
     return (
-        String.contains(str(p).casefold(), ("http://", "https://"))
+        String.contains(str(pathstr).casefold(), ("http://", "https://"))
         or (
-            any(c(str(p)) for c in condition) if condition 
+            any(c(str(pathstr)) for c in condition) if condition 
             else False
         )
     )

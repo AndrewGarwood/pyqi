@@ -1,9 +1,10 @@
 """
-*`@module`* `_dt/__init__.py`
+*`@module`* `dt`
 """
 from .constants import *
 from ._format import *
 from .types import *
+from .tools import *
 
 from . import (
     _date as Date, 

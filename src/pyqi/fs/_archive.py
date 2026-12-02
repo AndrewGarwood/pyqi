@@ -3,7 +3,7 @@
 """
 from pathlib import Path
 from ._path import (StrPath, to_path, lname)
-from ._dir import (ensure_dir_exists)
+from ._dir import (ensure_exists)
 from ._stat import format_bytestr, size_of_dir
 from pyqi.utils.module import export
 from .types import ArchiveFormat
@@ -46,7 +46,7 @@ def extract_archive(
         dst = archive_stem(src) if dst is None else to_path(dst)
         if dst.exists() and not overwrite:
             raise FileExistsError(f"dst path exists & {overwrite=}")
-        ensure_dir_exists(dst)
+        ensure_exists(dst)
         shutil.unpack_archive(filename=str(src).lower(), extract_dir=str(dst))
         if verbose:
             archive_size_bytes = src.stat().st_size

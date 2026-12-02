@@ -65,6 +65,10 @@ def find(
     unique: bool=False, 
     strict: bool=False
 ):
+    """
+    if not `unique` returns first element from `arr` that satisfies `fn`
+    - use `Array.filter()` if want all elements that satisfy `fn`
+    """
     matched = [x for x in arr if fn(x)]
     if (strict and not matched):
         raise ValueError(LogMsg(

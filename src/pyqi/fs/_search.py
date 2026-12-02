@@ -8,7 +8,7 @@ from lute import LogMsg, annotate
 from .types import (StrPath, TargetExt)
 from ._path import (to_path, has_target_ext, normalize_ext_input)
 from .. import (_array as Array, _dt as dt)
-from ..utils.module import export
+from pyqi.utils.module import export
 
 def get_directory_files(
     dir: StrPath, 

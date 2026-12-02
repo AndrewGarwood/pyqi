@@ -1,5 +1,5 @@
 """
-*`@module`* `_function/__init__.py`
+*`@module`* `Function`
 """
 
 from ._deferred import (Deferred)

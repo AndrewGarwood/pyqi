@@ -27,6 +27,7 @@ MONTH_NAMES = list(calendar.month_name[1:])
 'June', 'July', 'August', 'September', 'October', 'November', 'December'
 ]`
 - `"%B"`
+- i.e. `0-indexed` month name list
 """
 
 MONTH_ABBREVS = list(calendar.month_abbr[1:])
@@ -36,6 +37,7 @@ MONTH_ABBREVS = list(calendar.month_abbr[1:])
 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
 ]`
 - `"%b"`
+- i.e. `0-indexed` month abbreviation list
 """
 
 EXCEL_EPOCH = dt.datetime(1899, 12, 30)

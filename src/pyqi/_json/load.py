@@ -1,11 +1,11 @@
 """
 *`@file`* `_json/load`
 
-*load* `json` values from `(str, bytes, bytearray)`
+*'load'* `json` values from `src: str | bytes | bytearray`
 """
 import json
 from lute import (LogMsg, annotate)
-from typing import (TypeVar)
+from typing import (Any, TypeVar)
 from .types import (
     JsonObject, 
     JsonScalar, 
@@ -25,7 +25,7 @@ def sequence(src: JsonRawSequence, /, **kwargs) -> JsonValue:
         )) from e
 
 
-def object(src: JsonRawSequence, /, **kwargs) -> JsonObject:
+def object(src: JsonRawSequence, /, **kwargs) -> dict[str, Any]: # JsonObject
     try:
         value: JsonObject = json.loads(src, **kwargs)
         if (not isinstance(value, dict)):
@@ -40,7 +40,7 @@ def object(src: JsonRawSequence, /, **kwargs) -> JsonObject:
             kwargs=str(kwargs)
         )) from e
 
-def array(src: JsonRawSequence, /, **kwargs) -> JsonArray:
+def array(src: JsonRawSequence, /, **kwargs) -> list[Any]: # JsonArray:
     try:
         value: JsonArray = json.loads(src, **kwargs)
         if (not isinstance(value, list)):

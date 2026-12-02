@@ -44,7 +44,7 @@ class ComputeDateOptions(Json.Serial[ComputeDateOptionsDict]):
                 day=data.get("day"),
             )
         except Exception as e:
-            raise Exception(LogMsg.err(
+            raise RuntimeError(LogMsg.err(
                 e,
                 received=Json.serialize(data)
             )) from e

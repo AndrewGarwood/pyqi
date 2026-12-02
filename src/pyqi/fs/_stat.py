@@ -6,7 +6,6 @@ from .types import SizeUnit
 from lute import LogMsg
 
 
-
 def format_bytestr(num_bytes: int, /) -> str:
     units = ("B", "KB", "MB", "GB", "TB")
     size = float(num_bytes)
@@ -38,7 +37,6 @@ def size_of_dir(dir: StrPath, /) -> int:
         )) from e
 
 
-
 def size_of(path: StrPath, /) -> int:
     try:
         path = to_path(path)
@@ -50,4 +48,10 @@ def size_of(path: StrPath, /) -> int:
         raise RuntimeError(LogMsg.err(e))
 
 def get_stat(path: StrPath, /):
-    return to_path(path).stat()
+    path = to_path(path)
+    if (not path.exists()):
+        raise FileNotFoundError(LogMsg(
+            f"No file or directory found at given path",
+            path=str(path)
+        ))
+    return path.stat()

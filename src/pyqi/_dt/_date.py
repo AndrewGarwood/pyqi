@@ -300,21 +300,23 @@ def compute_date(
     """
     Generic date computation.
 
-    - anchor: base reference date (default today)
-    - year_offset: shift years
-    - month_offset: shift months
-    - day_offset: shift days
-    - month: override month (optional)
-    - day:
-        - int -> fixed day
-        - "first" -> first day of period
-        - "last" -> last day of period
+    - `anchor:` base reference date (default today)
+    - `year_offset:` shift years
+    - `month_offset:` shift months
+    - `day_offset:` shift days
+    - `month:` override month (optional)
+    - `day:`
+        - `int` -> fixed day
+        - `"first"` -> first day of period
+        - `"last"` -> last day of period
 
     Examples:
+    ```
         compute_date(day_offset=-1)           # yesterday
         compute_date(month_offset=-1)         # same day last month
         compute_date(year_offset=-1)          # same day last year
         compute_date(month="January", day=1)  # Jan 1 current year
+    ```
     """
     if (options):
         anchor = options.anchor

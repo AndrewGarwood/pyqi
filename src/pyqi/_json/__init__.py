@@ -1,5 +1,5 @@
 """
-*`@module`* `_json/__init__.py`
+*`@module`* `Json`
 """
 from .types import *
 from ._serial import *
@@ -21,3 +21,5 @@ from .write import (
     dumpstr as to_str,
     dumpstr as stringify,
 )
+
+# TODO: decide if should just raise json.JSONDecodeError in read & load

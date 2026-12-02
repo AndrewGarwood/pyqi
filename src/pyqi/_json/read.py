@@ -1,7 +1,7 @@
 """
 *`@file`* `_json/read`
 
-*read* `json` values from `str | Path`
+*'read'* `json` values from `path: str | Path`
 """
 import json
 from pathlib import Path

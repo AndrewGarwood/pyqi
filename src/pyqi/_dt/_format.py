@@ -69,6 +69,8 @@ class FormatString(BaseStrEnum):
 
     MY_SLASH ="%m/%Y"
 
+    DMY_DOT = "%d.%m.%Y"
+
     @staticmethod
     def ymd(
         date_sep: str | Literal['-', '.', '/']="-", 
