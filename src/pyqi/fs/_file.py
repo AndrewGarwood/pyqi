@@ -4,7 +4,6 @@
 import time, shutil, tempfile
 from datetime import datetime
 from pathlib import Path
-from datetime import datetime
 from lute import get_logger
 from ._path import (StrPath, to_path, is_file)
 from lute import LogMsg
@@ -42,19 +41,22 @@ def wait_for_file_exists(
     timeout: float = 60.0,
     poll: float = 0.25,
     stable_checks: int = 3,
+    *,
+    allow_empty: bool = False,
 ) -> Path:
     """
     i.e. `is_stable_after_wait`
     Wait until file exists and size stabilizes for a few polls.
     """
-    p = Path(path)
-    deadline = time.time() + timeout
+    p = to_path(path)
+    deadline = time.monotonic() + timeout
     stable = 0
     last_size = -1
-    while time.time() < deadline:
+    while time.monotonic() < deadline:
         if p.exists():
             size = p.stat().st_size
-            if size > 0 and size == last_size:
+            size_ok = size >= 0 if allow_empty else size > 0
+            if size_ok and size == last_size:
                 stable += 1
                 if stable >= stable_checks:
                     return p
@@ -66,27 +68,28 @@ def wait_for_file_exists(
 
 
 def make_temp_file(src: StrPath, dst: StrPath, stem_suffix: str=".tmp") -> Path:
-    tmppath: Path | None
+    tmppath: Path | None = None
     try:
         src = to_path(src)
         if not is_file(src):
             raise FileNotFoundError(f"{src.name} does not exist at given path")
         dst = to_path(dst)
         dst.mkdir(parents=True, exist_ok=True)
-        tmppath = dst.joinpath(f"{src.stem}{stem_suffix}{src.suffix}")
-        tmpfile = tempfile.NamedTemporaryFile(
-            dir=dst, 
+        with tempfile.NamedTemporaryFile(
+            dir=dst,
             prefix=f"{src.stem}{stem_suffix}",
             suffix=src.suffix,
-            delete=False
-        )
-        tmpfile.close()
+            delete=False,
+        ) as tmpfile:
+            tmppath = Path(tmpfile.name)
         shutil.copy2(src, tmppath)
         return tmppath
     except Exception as e:
+        if tmppath is not None:
+            tmppath.unlink(missing_ok=True)
         raise RuntimeError(LogMsg.err(e,
             original=str(src),
-            oudir=str(dst),
+            outdir=str(dst),
         )) from e
 
 
@@ -106,9 +109,9 @@ def copy_file(
         if not is_file(src):
             raise FileNotFoundError(f"{src.name} does not exist at given path")
         if dst is None:
-            dst = src.with_stem(f"{src.stem}_{datetime.now().isoformat()}")
+            dst = src.with_stem(f"{src.stem}_{datetime.now().strftime('%Y%m%dT%H%M%S')}")
         else:
-            dst = Path(dst)
+            dst = to_path(dst)
             dst = dst.joinpath(src.name) if dst.is_dir() else dst
         
         if is_file(dst):
@@ -168,14 +171,17 @@ def publish_staged_file(
         wait_for_file_unlock(src)
         for p in Array.map(dst, to_path):
             _dstfile: Path = p.joinpath(src.name) if p.is_dir() else p
-            if (p.is_file() and backup_existing):
-                wait_for_file_unlock(p)
-                new_parent = Path(backup_dir) if backup_dir else p.parent
-                backup_path = new_parent.joinpath(
-                    f"{p.stem}.backup.{datetime.now().strftime(timestamp_fmt)}{p.suffix}"
-                )
-                p.replace(backup_path)
-            p.unlink(missing_ok=True)
+            if _dstfile.is_file():
+                wait_for_file_unlock(_dstfile)
+                if backup_existing:
+                    new_parent = to_path(backup_dir) if backup_dir else _dstfile.parent
+                    new_parent.mkdir(parents=True, exist_ok=True)
+                    backup_path = new_parent.joinpath(
+                        f"{_dstfile.stem}.backup.{datetime.now().strftime(timestamp_fmt)}{_dstfile.suffix}"
+                    )
+                    shutil.move(str(_dstfile), str(backup_path))
+                else:
+                    _dstfile.unlink(missing_ok=True)
             _dstfile.parent.mkdir(parents=True, exist_ok=True)
             published.append(copy_file(src, _dstfile))
         return published

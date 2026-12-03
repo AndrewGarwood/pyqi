@@ -14,26 +14,25 @@ def get_directory_files(
     dir: StrPath, 
     target_ext: TargetExt | None=None, 
     recursive: bool=False, 
-    filter_fn: Callable[[str], bool] | None=None
+    filter_fn: Callable[[str], bool] | None=None,
+    *,
+    match_on: Literal["name", "stem"] = "name",
 ) -> list[Path]: # , exclude_dirs: list[str]=['.archive']
     target_files: list[Path] = []
     dir = to_path(dir)
-    walk = list(os.walk(dir))
-    walk_limit = min(1, len(walk)) if not recursive else len(walk)
-    for i in range(walk_limit):
-        (root, _, files) = walk[i]
-        if (not len(files)): continue
-        _to_add: list[Path] = []
+    for root, _, files in os.walk(dir):
         for f in files:
             invalid_ext = bool(target_ext) and not has_target_ext(f, target_ext)
-            if invalid_ext: continue
+            if invalid_ext:
+                continue
             _path = Path(root).joinpath(f)
-            should_add = (
-                not filter_fn 
-                or (filter_fn(_path.stem) or filter_fn(_path.name))
-                )
-            if (should_add): _to_add.append(_path)
-        target_files.extend(_to_add)
+            if filter_fn:
+                target_text = _path.stem if match_on == "stem" else _path.name
+                if not filter_fn(target_text):
+                    continue
+            target_files.append(_path)
+        if not recursive:
+            break
     return target_files
 
 
@@ -105,13 +104,12 @@ def find_dir(
     filter_fn: Callable[[str], bool] | None=None,
 ) -> list[Path]:
     parent = to_path(parent)
-    walk = list(os.walk(parent))
-    walk_limit = min(1, len(walk)) if not recursive else len(walk)
     target_dirs: list[Path] = []
-    for i in range(walk_limit):
-        (root, dirs, _) = walk[i]
+    for root, dirs, _ in os.walk(parent):
         filtered = Array.filter(dirs, filter_fn) if filter_fn else dirs
-        target_dirs.extend([Path(root).joinpath(d) for d in filtered])
+        target_dirs.extend(Path(root).joinpath(d) for d in filtered)
+        if not recursive:
+            break
     return target_dirs
 
 def get_child_directories(
@@ -123,16 +121,12 @@ def get_child_directories(
     *`@note`* only gets direct descendant of parent for now. i.e. no grandchildren
     """
     parent = to_path(parent)
-    target_dirs: list[str] = []
-    walk = tuple(os.walk(parent))
-    walk_limit = 1 # min(1, len(walk)) if not recursive else len(walk)
-    for i in range(walk_limit):
-        (_, dirs, _) = walk[i]
-        _target_dirs = dirs
-        if filter_fn:
-            _target_dirs = Array.filter(dirs, filter_fn)
-        target_dirs.extend(_target_dirs)
-    return Array.map(target_dirs, lambda x: parent.joinpath(x))
+    if not parent.is_dir():
+        return []
+    return [
+        entry for entry in parent.iterdir()
+        if entry.is_dir() and (not filter_fn or filter_fn(entry.name))
+    ]
 
 
 #TODO: maybe try rm fmt as param of the timesorted functions and use dateutil parse instead
@@ -159,19 +153,20 @@ def get_timesorted_directories(
     descending: bool=True,
 ) -> list[Path]:
     parent = to_path(parent)
+    if not parent.is_dir():
+        raise FileNotFoundError(LogMsg(
+            "Parent directory does not exist",
+            parent=str(parent)
+        ))
     dated_dirs: list[tuple[Path, dt.date]] = []
-    walk = list(os.walk(parent))
-    walk_limit = 1
-    for i in range(walk_limit):
-        (root, dirs, _) = walk[i]
-        for d in dirs:
-            if filter_fn and not filter_fn(d): continue
-            try:
-                dated_dirs.append((
-                    parent.joinpath(d), 
-                    dt.date_from.pathstem(d, get_date_part=get_date_str)
-                ))
-            except Exception: pass
+    for entry in get_child_directories(parent, filter_fn=filter_fn):
+        try:
+            dated_dirs.append((
+                entry,
+                dt.date_from.pathstem(entry.name, get_date_part=get_date_str)
+            ))
+        except Exception:
+            pass
     if not dated_dirs:
         raise FileNotFoundError(LogMsg(
             "No dated dirs found under parent", 
@@ -284,5 +279,6 @@ __all__ = export(
     get_timesorted_directories, 
     get_timesorted_files, 
     get_most_recent_file,
-    remove_from_dir
+    remove_from_dir,
+    get_most_recent_dir
 )

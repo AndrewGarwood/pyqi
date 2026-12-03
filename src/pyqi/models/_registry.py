@@ -299,6 +299,15 @@ class TypedRegistry(Generic[K, P, R]):
         def decorator(
             function: Callable[P, R],
         ) -> Callable[P, R]:
+            if not callable(function):
+                raise TypeError(
+                    LogMsg(
+                        "Registered value must be callable.",
+                        registry_name=self._name,
+                        key=repr(normalized_key),
+                        received_type=type(function).__name__,
+                    )
+                )
             if not replace and normalized_key in self._functions:
                 existing = self._functions[normalized_key]
 
@@ -371,7 +380,8 @@ class TypedRegistry(Generic[K, P, R]):
         try:
             return function(*args, **kwargs)
         except Exception as e:
-            raise RegistryCallError(LogMsg(
+            raise RegistryCallError(LogMsg.err(
+                e,
                 f"Error calling {normalized_key!r} from {self._name!r};",
                 registered_function=lute.annotate(function),
                 args=str(args),
@@ -387,6 +397,10 @@ class TypedRegistry(Generic[K, P, R]):
             raise RegistryKeyError(
                 f"{normalized_key!r} is not registered in {self._name!r}"
             ) from e
+
+    def is_registered(self, key: K | str, /) -> bool:
+        """Return whether ``key`` has a registered callable."""
+        return key in self
     
 
     def as_mapping(self) -> Mapping[K, Callable[P, R]]:
@@ -843,5 +857,11 @@ class RegistryCallError(RegistryError):
     """Raised when a registered callable fails."""
 
 __all__ = export(
-    Registry, TypedRegistry, CallableRegistry
+    Registry,
+    TypedRegistry,
+    CallableRegistry,
+    RegistryError,
+    DuplicateRegistrationError,
+    RegistryKeyError,
+    RegistryCallError,
 )

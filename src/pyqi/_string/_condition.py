@@ -149,6 +149,9 @@ def _matches(
     ignore_case: bool=True, 
     require_all: bool=False,
 ) -> bool:
+    """
+    uses `re.search`
+    """
     _resolved_target_value = resolve_arbitrary(target)
     _resolved_pats: list[re.Pattern[str]] = []
     for x in _resolved_target_value:
@@ -159,7 +162,7 @@ def _matches(
                 _resolved_pats.append(re.compile(x))
         else:
             _resolved_pats.append(x)
-    generator = (bool(re.match(pat, s)) for pat in _resolved_pats)
+    generator = (bool(re.search(pat, s)) for pat in _resolved_pats)
     return (
         all(generator) if require_all 
         else any(generator)
@@ -281,7 +284,13 @@ class StringConditionOptions(Serial[StringConditionOptionsDict]):
                 expected=StringConditionOptionsDict.__name__,
                 received=str(data)
             )) from e
-
+    def to_dict(self) -> StringConditionOptionsDict | dict[str, Any]:
+        return {
+            "condition": self.condition,
+            "target": self.target,
+            "ignore_case": self.ignore_case,
+            "require_all": self.require_all
+        }
     @property
     def case_sensitive(self) -> bool:
         return not self.ignore_case

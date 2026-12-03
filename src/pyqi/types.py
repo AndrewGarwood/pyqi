@@ -1,7 +1,6 @@
 """
 *`@file`* `pyqi/types`
 """
-from enum import (StrEnum, IntEnum)
 from typing import (
     Iterable, TypeAlias, TypeGuard, Any, TypeVar, 
     Protocol, runtime_checkable
@@ -10,8 +9,6 @@ from .utils import export
 
 T = TypeVar('T')
 T_CNTRV = TypeVar("T_CNTRV", contravariant=True)
-StrEnumT = TypeVar("StrEnumT", bound=StrEnum)
-IntEnumT = TypeVar("IntEnumT", bound=IntEnum)
 
 Primitive: TypeAlias = str | int | float | bool | None
 
@@ -48,9 +45,6 @@ def resolve_arbitrary(
         return (value,) # type: ignore
     return (value,) if not isinstance(value, (Iterable)) else tuple(value)
 
-FlexStr: TypeAlias = StrEnumT | str
-FlexInt: TypeAlias = IntEnumT | int
-
 
 class cached_classproperty:
     def __init__(self, func):
@@ -82,7 +76,6 @@ class SupportsComparison(Protocol[T_CNTRV]):
 __all__ = export(
     "Primitive", "Atomic", is_primitive, is_atomic, 
     "Arbitrary", "Resolved", resolve_arbitrary, 
-    "FlexStr", "FlexInt", 
     cached_classproperty,
     SupportsComparison
 )

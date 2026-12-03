@@ -74,12 +74,10 @@ class FormatString(BaseStrEnum):
     @staticmethod
     def ymd(
         date_sep: str | Literal['-', '.', '/']="-", 
-        # part_sep: str | Literal['T', ' ']='T', 
-        # time_sep: str | Literal['.', ':', '-']="."
-    ):
-        s = FormatCode.DATE_YMD.value
-        if (date_sep != "-"):
-            s = s.replace('-', date_sep)
+    ) -> str:
+        s = FormatString.YMD_HYPHEN.value
+        if date_sep != "-":
+            s = s.replace("-", date_sep)
         return s
 
 def resolve_date_code(

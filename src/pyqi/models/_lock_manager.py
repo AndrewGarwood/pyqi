@@ -42,24 +42,33 @@ class LockManager:
         self, 
         *, 
         blocking: bool=True, 
+        timeout: float=-1,
         sleep: float=0, 
         verbose: bool=False
     ):
         thread = threading.current_thread().name
         start = time.monotonic()
-        self.acquire(blocking=blocking)
+        got_lock = self.acquire(blocking=blocking, timeout=timeout)
+        if not got_lock:
+            raise TimeoutError(LogMsg(
+                f"Failed to acquire lock '{self.name}'",
+                thread=thread,
+                blocking=blocking,
+                timeout=timeout,
+            ))
         acquired = time.monotonic()
-        if (verbose): 
+        if verbose:
             self.log.debug(LogMsg(
                 f"{self.name} acquired lock",
                 thread=thread,
                 wait_time=f"{acquired - start:.2f}s"
             ))
         try:
-            time.sleep(sleep)
+            if sleep > 0:
+                time.sleep(sleep)
             yield
         finally:
-            if (verbose):
+            if verbose:
                 self.log.debug(LogMsg(
                     f"{self.name} releasing lock",
                     thread=thread,

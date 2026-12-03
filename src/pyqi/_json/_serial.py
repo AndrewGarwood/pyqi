@@ -3,22 +3,25 @@
 - TODO: should use pydantic
 """
 from __future__ import annotations
+import dataclasses
 import json
+import os
 from os import PathLike
+from enum import Enum
 from datetime import date, datetime, time
-from functools import cached_property
 from pathlib import Path
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import (Any, TypeVar, Self, Generic, TypeGuard, TypeAlias, cast)
+from typing import (Any, ClassVar, TypeVar, Self, Generic, TypeGuard, TypeAlias, cast)
 # from pydantic import BaseModel
-from lute import LogMsg
+from lute import LogMsg, get_logger
 from .types import (JsonDict, JsonValue, is_json_value, SupportsToDict)
 from ..types import is_primitive
 from .. import _array as Array
 from ..utils import safe
 from ..utils import export
 
+mlog = get_logger(__file__)
 
 T = TypeVar("T", bound=(Mapping))
 
@@ -26,21 +29,29 @@ def is_serializeable(value: Any, /) -> TypeGuard[JsonValue | Serial]:
     return (isinstance(value, Serial) or is_json_value(value))
 
 def serialize(value: Any, /) -> JsonValue:
-    if (isinstance(value, Serial)): 
+    if isinstance(value, Serial):
         return value.to_dict()
-    if (is_primitive(value)):
+    if isinstance(value, SupportsToDict):
+        return serialize(value.to_dict())
+    if is_primitive(value):
         return value
+    if isinstance(value, PathLike):
+        fspath = os.fspath(value)
+        return (
+            fspath.decode("utf-8", errors="replace") if isinstance(fspath, bytes) 
+            else fspath
+        )
     if isinstance(value, (date, datetime, time)):
         return value.isoformat()
-    if (Array.isArray(value)):
+    if isinstance(value, Enum):
+        return serialize(value.value)
+    if Array.isArray(value):
         return Array.map(value, serialize)
-    if (isinstance(value, (Mapping))): # , Serial
+    if isinstance(value, Mapping):
         return {
-            k: serialize(v) 
+            (k if isinstance(k, str) else str(k)): serialize(v)
             for k, v in value.items()
         }
-    if (is_json_value(value)):
-        return serialize(value)
     raise DataModelError(LogMsg(
         f"Unable to serialize value: {type(value).__name__=}"
     ))
@@ -61,51 +72,89 @@ class Serial(ABC, Generic[T]):
     ```
     """
 
-    # consideration: add param ( _dict_cls: Type[T] | None=None, /) or use cls.__annotations__ 
-    # to get list of attrs. but cls.__annotations__ only includes props declared in class scope
-    # so wouldn't handle a prop defined in __init__... maybe need a keys(self) and cls_keys(cls) ...
+    _strict_serialization: ClassVar[bool] = False
+
     @classmethod
     def keys(cls) -> tuple[str, ...]:
-        """ 
-        *`@returns`* 
-        - `tuple(Array.filter(
-            dir(cls), 
-            lambda k: not _is_builtin_prop(k) and not callable(safe.readattr(cls, k))
-        ))`
         """
-        return tuple(Array.filter(
-            dir(cls), 
-            lambda k: (
-                not _is_builtin_prop(k) 
-                and not callable(safe.readattr(cls, k))
+        Return public field/attribute names for `cls`.
+        - For dataclasses: returns declared non-private dataclass field names in order.
+        - For non-dataclasses: combines non-private class annotations across the MRO
+            with non-private, non-callable class attributes and `@property` descriptors.
+        """
+        if dataclasses.is_dataclass(cls):
+            return tuple(
+                f.name for f in dataclasses.fields(cls)
+                if not f.name.startswith("_") and not _is_builtin_prop(f.name)
             )
-        ))
+        seen: list[str] = []
+        seen_set: set[str] = set()
+        for base in reversed(cls.__mro__):
+            if base in (Serial, ABC, Generic, object):
+                continue
+            for k in getattr(base, "__annotations__", ()):
+                if k.startswith("_") or _is_builtin_prop(k) or k in seen_set:
+                    continue
+                seen.append(k)
+                seen_set.add(k)
+        for k in dir(cls):
+            if k.startswith("_") or _is_builtin_prop(k) or k in seen_set:
+                continue
+            if callable(safe.readattr(cls, k)):
+                continue
+            seen.append(k)
+            seen_set.add(k)
+        return tuple(seen)
 
-    @cached_property
-    def cached_keys(self):
-        """ 
-        *`@returns`* `self.keys()` 
-        - `functools.cached_property`
+    @property
+    def cached_keys(self) -> tuple[str, ...]:
         """
-        return self.keys()
-    
-    def _clear_cached_keys(self):
-        if "cached_keys" in self.__dict__:
-            del self.cached_keys
-    
-    def reload_cached_keys(self):
-        self._clear_cached_keys()
-        self.cached_keys
+        *`@returns`* `self.keys()` (cached in `self.__dict__` when available; safe for `slots=True`).
+        """
+        d = getattr(self, "__dict__", None)
+        if d is not None and "cached_keys" in d:
+            return d["cached_keys"]
+        result = self.keys()
+        if d is not None:
+            d["cached_keys"] = result
+        return result
 
+    def _clear_cached_keys(self) -> None:
+        d = getattr(self, "__dict__", None)
+        if d is not None:
+            d.pop("cached_keys", None)
+
+    def reload_cached_keys(self) -> None:
+        self._clear_cached_keys()
+        _ = self.cached_keys
 
     def items(self) -> tuple[tuple[str, Any | None], ...]:
-        """ 
-        *`@returns`* `Array.map(self.keys(), lambda k: (k, getattr(self, k, None)))`
         """
+        *`@returns`* tuple of `(key, value)` pairs for public fields/attributes on `self`.
+        - For dataclasses: uses `self.keys()` (public dataclass fields).
+        - For non-dataclasses: combines public `self.__dict__` entries with `self.keys()`.
+        """
+        if dataclasses.is_dataclass(self):
+            attr_names: list[str] = list(self.keys())
+        else:
+            attr_names = []
+            seen: set[str] = set()
+            inst_dict = getattr(self, "__dict__", None)
+            if inst_dict is not None:
+                for k in inst_dict:
+                    if k.startswith("_") or _is_builtin_prop(k) or k in seen:
+                        continue
+                    attr_names.append(k)
+                    seen.add(k)
+            for k in self.keys():
+                if k not in seen:
+                    attr_names.append(k)
+                    seen.add(k)
         r: list[tuple[str, Any | None]] = []
-        for k in self.keys():
+        for k in attr_names:
             v = safe.readattr(self, k)
-            if (callable(v)): continue
+            if callable(v):
+                continue
             r.append((k, v))
         return tuple(r)
 
@@ -118,30 +167,53 @@ class Serial(ABC, Generic[T]):
     ) -> Self:
         """`@abstract` Construct an instance from mapping data."""
         raise NotImplementedError
-    
-    def to_dict(self) -> JsonDict[T]:
-        """Return a JSON-compatible dictionary."""
-        # items = self.items()
-        result: JsonDict[T] = dict()
+
+    def _serialize_fields(self, *, strict: bool = False) -> JsonDict[T]:
+        result: dict[str, Any] = {}
         for k, v in self.items():
-            try: result[k] = serialize(v)
-            except Exception: pass
-            # except Exception as e:
-            #     print(LogMsg.err(e, key=k, value=safe.to_str(v))) 
-            #     pass
+            try:
+                result[k] = serialize(v)
+            except Exception as e:
+                if strict:
+                    raise DataModelError(LogMsg.err(
+                        e,
+                        f"Failed to serialize field '{k}' on {self.__cls_name__}",
+                    )) from e
+                mlog.warning(LogMsg.err(
+                    e,
+                    f"Skipping non-serializable field '{k}' on {self.__cls_name__}",
+                ))
         return result
 
+    def to_dict(self) -> JsonDict[T]:
+        """
+        Return a JSON-compatible dictionary.
+        - Uses `self._strict_serialization` (default `False`: logs a warning and
+            skips non-serializable fields; set `_strict_serialization = True` on a
+            subclass or call `to_strict_dict()` to raise `DataModelError` instead).
+        """
+        return self._serialize_fields(strict=self._strict_serialization)
+
+    def to_strict_dict(self) -> JsonDict[T]:
+        """
+        Return a strictly JSON-serializable dictionary, raising `DataModelError`
+        if any field or value cannot be serialized.
+        """
+        if type(self).to_dict is Serial.to_dict:
+            return self._serialize_fields(strict=True)
+        return cast(JsonDict[T], serialize(self.to_dict()))
+
     @classmethod
-    def from_json(cls, src: str | bytes | Path, /) -> Self:
+    def from_json(cls, src: str | bytes | Path | PathLike[str], /) -> Self:
         """
         Construct an instance from a JSON string, bytes, or file path.
 
-        - `Path` objects are interpreted as files. 
-        - `Strings` are interpreted as JSON text (i.e. stringified json)
+        - `PathLike` objects are interpreted as file paths.
+        - `str` and `bytes` are interpreted as JSON text (i.e. stringified JSON).
         """
         try:
             if isinstance(src, PathLike):
-                with src.open(mode="r", encoding="utf-8") as file:
+                with Path(os.fspath(src)).open(mode="r", encoding="utf-8") as file:
                     data = json.load(file)
             else:
                 data = json.loads(src)
@@ -158,24 +230,26 @@ class Serial(ABC, Generic[T]):
         return cls.from_dict(cast(T, data))
 
     @classmethod
-    def from_object_source(cls, src: Self | ObjectSource[T],/) -> Self:
+    def from_object_source(cls, src: Self | ObjectSource[T], /) -> Self:
         """ 
         - *`@param`* 
         `src (Self | ObjectSource[T] = Self | SupportsToDict[T@ObjectSource] | T@ObjectSource 
-        | dict[str, Any] | str | Path | bytes`
+        | dict[str, Any] | str | Path | PathLike | bytes)`
         """
-        if isinstance(src, (cls)):
+        if isinstance(src, cls):
             return src
+        if isinstance(src, SupportsToDict):
+            return cls.from_dict(cast(T, src.to_dict()))
         if isinstance(src, Mapping):
             return cls.from_dict(cast(T, src))
-        if isinstance(src, (str, Path, bytes)):
+        if isinstance(src, (str, PathLike, bytes)):
             return cls.from_json(src)
         
         raise TypeError(LogMsg.bad_arg(
             src, 
-            "Serial.from_any(..., <src: ObjectSource[T]>)",
-            f"Unable to construct Serial class from source value",
-            str, Path, Serial, dict, Mapping, cls
+            "Serial.from_object_source(..., <src: ObjectSource[T]>)",
+            "Unable to construct Serial class from source value",
+            str, Path, PathLike, bytes, Serial, SupportsToDict, dict, Mapping, cls
         ))
 
     @classmethod
@@ -218,6 +292,7 @@ class Serial(ABC, Generic[T]):
         resolved_path = Path(path)
 
         try:
+            resolved_path.parent.mkdir(parents=True, exist_ok=True)
             with resolved_path.open(
                 mode="w",
                 encoding="utf-8",
@@ -240,7 +315,7 @@ class Serial(ABC, Generic[T]):
     def __str__(self) -> str:
         return (
             f"<{self.__class__.__name__}>" 
-            + json.dumps(self.to_dict(), indent=4)
+            + json.dumps(self.to_dict(), indent=4, ensure_ascii=False)
         )
 
     def __repr__(self) -> str: 
@@ -252,8 +327,8 @@ class Serial(ABC, Generic[T]):
         """
         return f"{self.__cls_name__}.{attr}"
 
-    @cached_property
-    def __cls_name__(self):
+    @property
+    def __cls_name__(self) -> str:
         return self.__class__.__name__
 
 def _is_builtin_prop(value: str, /) -> bool:

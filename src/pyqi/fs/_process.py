@@ -12,26 +12,27 @@ from .types import (StrPath)
 
 mlog = get_logger(Path(__file__).parent.stem)
 
-def kill_procs(procs: list[psutil.Process], /, timeout: float=5.0):
-    terminated: list[psutil.Process] = []
+def kill_procs(procs: list[psutil.Process], /, timeout: float=5.0) -> list[psutil.Process]:
+    killed: list[psutil.Process] = []
     for p in procs:
         try:
             if p.is_running():
-                p.terminate()
+                p.kill()
                 p.wait(timeout=timeout)
-                terminated.append(p)
+                killed.append(p)
         except (
             psutil.NoSuchProcess,
             psutil.AccessDenied,
             psutil.ZombieProcess,
+            psutil.TimeoutExpired,
             OSError,
         ) as e:
-            print(LogMsg.err(error=e))
+            mlog.warning(LogMsg.err(error=e, pid=getattr(p, "pid", None)))
             continue
-    return terminated
+    return killed
 
 def terminate_process_instances(exepath: StrPath, /) -> int:
-    """ terminates then kills"""
+    """ terminates then kills """
     exepath = to_path(exepath)
     terminated: list[psutil.Process] = []
     for p in psutil.process_iter(["pid", "exe"]):
@@ -111,23 +112,33 @@ def start_process(exepath: StrPath, /, terminate_existing: bool=True) -> int:
 
 @overload
 def find_process_by_open_file(
-    path: StrPath, 
-    exepath: StrPath | None = None, 
+    path: StrPath,
     /,
+    exepath: StrPath | None = None,
     *,
-    strict: Literal[False]=False,
-    by_filename: bool=False
+    strict: Literal[False] = False,
+    by_filename: bool = False,
 ) -> psutil.Process | None: ...
 
 @overload
 def find_process_by_open_file(
-    path: StrPath, 
-    exepath: StrPath | None = None, 
+    path: StrPath,
     /,
+    exepath: StrPath | None = None,
     *,
     strict: Literal[True],
-    by_filename: bool=False
+    by_filename: bool = False,
 ) -> psutil.Process: ...
+
+@overload
+def find_process_by_open_file(
+    path: StrPath,
+    /,
+    exepath: StrPath | None = None,
+    *,
+    strict: bool = False,
+    by_filename: bool = False,
+) -> psutil.Process | None: ...
 
 def find_process_by_open_file(
     path: StrPath, 
@@ -136,7 +147,7 @@ def find_process_by_open_file(
     *,
     strict: bool=False,
     by_filename: bool=False
-):
+) -> psutil.Process | None:
     """
     - *`@param`* `path` the full filepath (or filename if `by_filename == True`)
     - *`@param`* `exepath` if provided, filter processes such 
@@ -151,33 +162,32 @@ def find_process_by_open_file(
         else to_path(path).name.casefold()
     )
     exename = to_path(exepath).name.casefold() if exepath else None
-    holder: psutil.Process | None = None
     for proc in psutil.process_iter(["pid", "name"]):
         try:
-            if (exename):
+            if exename:
                 name = proc.info['name']
-                if (str(name).casefold() != exename): continue
+                if str(name).casefold() != exename:
+                    continue
             for f in proc.open_files():
                 compare_value = (
                     normalized(f.path).casefold() if not by_filename 
                     else Path(f.path).name.casefold()
                 )
-                if (compare_value == target):
-                    holder = proc
-                    break
+                if compare_value == target:
+                    return proc
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
         except Exception as e:
             mlog.warning(LogMsg.err(e, f"Error checking process"))
     
-    if (holder is None and strict):
+    if strict:
         raise RuntimeError(LogMsg(
             f"Failed to find process holding target file",
             path=str(path),
             exepath=str(exepath),
             strict=strict
         ))
-    return holder
+    return None
 
 
 def kill_process_by_open_file(

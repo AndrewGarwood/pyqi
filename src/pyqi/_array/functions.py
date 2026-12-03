@@ -43,16 +43,25 @@ def every(
     fn: Callable[[T], bool]=bool, 
     /
 ) -> bool:
-    """ *`@returns`* `all(map(arr, fn))` """
-    return all(map(arr, fn))
+    """
+    iterates over elements in `arr`, returns `False` `if not fn(element)`
+    """
+    for element in arr:
+        if fn(element): continue
+        return False
+    return True
 
 def some(
     arr: Iterable[T], 
     fn: Callable[[T], bool]=bool, 
     /
 ) -> bool:
-    """ *`@returns`* `any(map(arr, fn))` """
-    return any(map(arr, fn))
+    """
+    iterates over elements in `arr`, returns `True` `if fn(element)`
+    """
+    for element in arr:
+        if fn(element): return True
+    return False
 
 
 def isArray(arr: Any) -> TypeGuard[list[Any] | tuple[Any,...]]:

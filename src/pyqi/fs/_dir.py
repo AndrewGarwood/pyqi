@@ -1,7 +1,7 @@
 """
 *`@file`* `fs/_dir.py`
 """
-import time, shutil, os
+import shutil, os
 from pathlib import Path
 from pyqi.utils.module import export
 from lute import get_logger, LogMsg
@@ -77,7 +77,6 @@ def empty(dir: StrPath, /):
             shutil.rmtree(item)
         else: 
             item.unlink()
-    time.sleep(1)
     return (not os.listdir(dir))
 
 def ls(dir: StrPath, /) -> list[str]:
@@ -122,7 +121,7 @@ def copy(
     if target.exists():
         i = 1
         while True:
-            candidate = dst_parent.joinpath(f"{name}{copy_suffix.format(i)}")
+            candidate = dst_parent.joinpath(f"{name}{copy_suffix.format(i, i=i)}")
             if not candidate.exists():
                 target = candidate
                 break

@@ -181,12 +181,11 @@ class BaseStrEnum(StrEnum):
     def values(cls, unique: bool=True) -> tuple[str, ...]:
         """ 
         - *`@returns`* 
-        `tuple(m.value for m in cls) if not unique 
-        else tuple(set(m.value for m in cls))` 
+        `tuple(m.value for m in cls)` (deduplicated in declaration order when `unique=True`)
         """
         return (
             tuple(m.value for m in cls) if not unique
-            else tuple(set(m.value for m in cls))
+            else tuple(dict.fromkeys(m.value for m in cls))
         )
 
     @classmethod
@@ -283,12 +282,11 @@ class BaseIntEnum(IntEnum):
     def values(cls, unique: bool=True) -> tuple[int, ...]:
         """ 
         - *`@returns`* 
-        `tuple(m.value for m in cls) if not unique 
-        else tuple(set(m.value for m in cls))` 
+        `tuple(m.value for m in cls)` (deduplicated in declaration order when `unique=True`)
         """
         return (
             tuple(m.value for m in cls) if not unique
-            else tuple(set(m.value for m in cls))
+            else tuple(dict.fromkeys(m.value for m in cls))
         )
 
     @classmethod
@@ -297,21 +295,33 @@ class BaseIntEnum(IntEnum):
         return cls[key]
 
     @classmethod
+    def from_value(cls, value: int, /) -> Self:
+        if isinstance(value, bool):
+            raise ValueError(LogMsg.bad_arg(value, "value", "bool is not a valid IntEnum value", int))
+        return cls(value)
+
+    @classmethod
     def contains(cls, key: str, /) -> bool:
         """ *`@returns`* `key in cls.__members__` """
         return key in cls.__members__
 
     @classmethod
     def resolve(cls, item: str | int | Self, /) -> Self:
-        """ *`@raises`* `ValueError` if `item` is not member, key, or value """
-        if (isinstance(item, cls)): 
+        """ *`@raises`* `ValueError` if `item` is not member, key, or value (rejects `bool`) """
+        if isinstance(item, cls):
             return item
+        if isinstance(item, bool):
+            raise ValueError(LogMsg(
+                f"Unable to resolve bool to {cls.__name__}",
+                expected="cls | str (element of cls.keys()) | int (element of cls.values())",
+                received=annotate(item),
+            ))
         try:
             return cls(item) if isinstance(item, int) else cls[item]
         except Exception as e:
             raise ValueError(LogMsg(
                 f"Unable to resolve item to {cls.__name__}",
-                expected=f"cls | str (element of self.keys()) | int (element of self.values())",
+                expected="cls | str (element of cls.keys()) | int (element of cls.values())",
                 received=annotate(item),
                 error=annotate(e)
             )) from e
@@ -324,8 +334,10 @@ class BaseIntEnum(IntEnum):
 
     @classmethod
     def can_resolve(cls, item: str | int | Self, /) -> bool:
-        if (isinstance(item, cls)): 
+        if isinstance(item, cls):
             return True
+        if isinstance(item, bool):
+            return False
         try:
             _ = cls(item) if isinstance(item, int) else cls[item]
             return True

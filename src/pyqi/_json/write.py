@@ -8,6 +8,7 @@ from lute import (LogMsg, annotate)
 
 
 StrPath: TypeAlias = str | Path
+
 def file(
     data: Any, 
     path: StrPath, 
@@ -16,25 +17,27 @@ def file(
     **kwargs
 ) -> Path:
     try:
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open('w', encoding='utf-8') as f:
+        out_path = Path(path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open('w', encoding='utf-8') as f:
             json.dump(data, f, indent=indent, **kwargs)
-        return path
+        return out_path
     except Exception as e:
-        raise RuntimeError(LogMsg.err(
-            e, 
+        e.add_note(str(LogMsg(
+            "context:",
             path=annotate(path),
             data=f'{type(data)}',
-            kwargs=str(kwargs)
-        )) from e
+            kwargs=str(kwargs),
+        )))
+        raise
 
-def dumpstr(data: Any, /, indent: int=4, **kwargs):
+def dumpstr(data: Any, /, indent: int=4, **kwargs) -> str:
     try:
         return json.dumps(data, indent=indent, **kwargs)
     except Exception as e:
-        raise RuntimeError(LogMsg.err(
-            e,
+        e.add_note(str(LogMsg(
+            "context:",
             data=f"{type(data)}",
-            kwargs=str(kwargs)
-        )) from e
+            kwargs=str(kwargs),
+        )))
+        raise

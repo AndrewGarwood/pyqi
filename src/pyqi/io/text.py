@@ -18,8 +18,7 @@ def read_list(
 ) -> list[T]:
     """
     - *`@param`* `sep (str | None)` will default to `"\\n"`
-    - *`@note`* if an `item` is empty string, it is *not* normalized/added to result list
-        - where `item` is element in `f.read().strip().split(sep)`
+    - *`@note`* blank/whitespace-only items (and items that normalize to `""`) are skipped
     """
     try:
         sep = sep or "\n"
@@ -27,8 +26,12 @@ def read_list(
         with Path(path).open('r', encoding=encoding) as f:
             data = f.read().strip()
             for item in data.split(sep):
-                if not item: continue
-                result.append(normalize(item))
+                if not item.strip():
+                    continue
+                normalized = normalize(item)
+                if isinstance(normalized, str) and not normalized:
+                    continue
+                result.append(normalized)
         return result
     except Exception as e:
         raise RuntimeError(LogMsg.err(e, 
@@ -40,24 +43,35 @@ def read_list(
 
 
 def write_list(
-    data: Iterable[Any],
+    data: Iterable[T],
     path: StrPath,
     /,
     sep: str = "\n",
-    ext: str = ".txt",
+    ext: str | None = None,
+    encoding: str = "utf-8",
+    overwrite: bool = True,
     normalize: Callable[[T], str] = str,
-):
+) -> Path:
     """
-    *`@note`* writes to `Path(path).with_suffix(ext)`
-    - does not check if path already exists.
-    - writes `'{normalize(item)}{sep}'` for `item` in `data`
+    - Keeps `path`'s existing suffix when `ext is None` (defaults to `".txt"` if `path` has no suffix).
+    - When `ext` is provided, rewrites the suffix (prepending `'.'` if omitted).
+    - Creates parent directories if missing and writes using `encoding` (default `"utf-8"`).
+    - Raises `RuntimeError` (chaining `FileExistsError`) when `overwrite=False` and target exists.
     """
     try:
-        path = Path(path).with_suffix(ext)
-        with path.open("w") as f:
+        out_path = Path(path)
+        if ext is not None:
+            resolved_ext = ext if ext.startswith(".") else f".{ext}"
+            out_path = out_path.with_suffix(resolved_ext)
+        elif not out_path.suffix:
+            out_path = out_path.with_suffix(".txt")
+        if out_path.exists() and not overwrite:
+            raise FileExistsError(f"{out_path} already exists & {overwrite=}")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("w", encoding=encoding) as f:
             for item in data:
                 f.write(f"{normalize(item)}{sep}")
-        return path
+        return out_path
     except Exception as e:
         raise RuntimeError(LogMsg.err(
             e,

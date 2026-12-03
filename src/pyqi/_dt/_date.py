@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 import calendar
 from collections.abc import Collection
-import calendar
 import datetime as dt
 from dateutil.relativedelta import relativedelta
 from typing import (Literal, Callable, overload)
@@ -27,12 +26,15 @@ def strptime(s: str, fmt: str | None=None, /) -> dt.date:
 def today() -> dt.date: return dt.date.today()
 
 @overload
-def resolve(d: DateValue, /) -> dt.date | None: ...
+def resolve(d: DateValue, /, strict: Literal[False] = False) -> dt.date | None: ...
 
 @overload
 def resolve(d: DateValue, /, strict: Literal[True]) -> dt.date: ...
 
-def resolve(d: DateValue, /, strict: bool=False): # , default: dt.date | None=None
+@overload
+def resolve(d: DateValue, /, strict: bool = False) -> dt.date | None: ...
+
+def resolve(d: DateValue, /, strict: bool=False) -> dt.date | None:
     """
     *`@returns`*
     - `parse(d) if isinstance(d, str)`
@@ -55,7 +57,7 @@ def resolve(d: DateValue, /, strict: bool=False): # , default: dt.date | None=No
 
 def parse(date_str: str, /, parserinfo: parser.parserinfo | None=None, **kwargs) -> dt.date:
     try:
-        return parser.parse(date_str, parserinfo=parserinfo, **kwargs)
+        return parser.parse(date_str, parserinfo=parserinfo, **kwargs).date()
     except Exception as e:
         raise ValueError(LogMsg.err(
             e,
@@ -88,11 +90,11 @@ class From():
             day=day or _date.day
         )
     @staticmethod
-    def pathstem(s: str | Path, fmt: str | None=None, /, get_date_part: Callable[[str], str]=_default_get_date_str):
+    def pathstem(s: str | Path, fmt: str | None=None, /, get_date_part: Callable[[str], str]=_default_get_date_str) -> dt.date:
         original_value = s
         if isinstance(s, Path):
-            path_parts = s.parts
-            stem = path_parts[len(path_parts)-1]
+            # Preserve dot-separated date folder names (e.g. "2026.03.15") while stripping real file extensions.
+            stem = s.name if (s.is_dir() or (s.suffix and s.suffix[1:].isdigit())) else s.stem
         else:
             stem = s
         date_part: str = "None"
@@ -100,12 +102,12 @@ class From():
             date_part = get_date_part(stem)
             return From.string(date_part, fmt)
         except Exception as e:
-            raise Exception(LogMsg.err(
+            raise ValueError(LogMsg.err(
                 e,
                 original_value=str(original_value),
                 stem=stem,
                 fmt=fmt,
-                get_date_part=f"{str(get_date_part)=}, {get_date_part.__name__=}",
+                get_date_part=f"{str(get_date_part)=}, name={getattr(get_date_part, '__name__', type(get_date_part).__name__)}",
                 date_part=date_part,
             )) from e
 
@@ -286,6 +288,24 @@ def compute_date(
     day: int | Literal["first", "last"] | None = None,
 ) -> dt.date: ...
 
+def _resolve_month(month: int | str) -> int:
+    if isinstance(month, str):
+        cap = month.strip().capitalize()
+        if cap in calendar.month_name[1:]:
+            return list(calendar.month_name).index(cap)
+        if cap in calendar.month_abbr[1:]:
+            return list(calendar.month_abbr).index(cap)
+        raise ValueError(LogMsg.bad_arg(
+            month,
+            "month",
+            "Unknown month name or abbreviation",
+            "1..12",
+            "January..December",
+            "Jan..Dec",
+        ))
+    return month
+
+
 def compute_date(
     options: ComputeDateOptions | None=None,
     *,
@@ -304,11 +324,13 @@ def compute_date(
     - `year_offset:` shift years
     - `month_offset:` shift months
     - `day_offset:` shift days
-    - `month:` override month (optional)
+    - `year:` override year (optional)
+    - `month:` override month (int 1..12, full English name, or 3-letter abbreviation)
     - `day:`
         - `int` -> fixed day
         - `"first"` -> first day of period
         - `"last"` -> last day of period
+        - `None` -> keep computed day (clamped to target month's last day if `year`/`month` override makes it overflow)
 
     Examples:
     ```
@@ -318,7 +340,7 @@ def compute_date(
         compute_date(month="January", day=1)  # Jan 1 current year
     ```
     """
-    if (options):
+    if options is not None:
         anchor = options.anchor
         year_offset = options.year_offset
         month_offset = options.month_offset
@@ -334,20 +356,22 @@ def compute_date(
         + relativedelta(years=year_offset, months=month_offset)
         + dt.timedelta(days=day_offset)
     )
-    year = result.year if year is None else year
-    month = (
-        list(calendar.month_name).index(month.capitalize()) if isinstance(month, str)
-        else (month or result.month)
-    )
+    resolved_year = result.year if year is None else year
+    resolved_month = result.month if month is None else _resolve_month(month)
 
-    if isinstance(day, int):
-        return dt.date(year, month, day)
+    if isinstance(day, int) and not isinstance(day, bool):
+        return dt.date(resolved_year, resolved_month, day)
     if isinstance(day, str):
-        if day.lower() == "first":
-            return dt.date(year, month, 1)
-        elif day.lower() == "last":
-            return last_day_of_month(year, month)
-    return dt.date(year, month, result.day) # default: return same day
+        day_norm = day.strip().lower()
+        if day_norm == "first":
+            return dt.date(resolved_year, resolved_month, 1)
+        if day_norm == "last":
+            return last_day_of_month(resolved_year, resolved_month)
+        raise ValueError(LogMsg.bad_arg(
+            day, "day", "Unsupported day specification", int, "Literal['first', 'last']"
+        ))
+    max_day = calendar.monthrange(resolved_year, resolved_month)[1]
+    return dt.date(resolved_year, resolved_month, min(result.day, max_day))
 
 
 
@@ -355,26 +379,21 @@ def previous_weekday(
     ref: DateValue | None,
     weekday: Weekday,
     allow_same_day: bool = True,
-    ) -> dt.date:
-    
+) -> dt.date:
     """
-    ex: get most recent Friday when `dt = datetime(2026, 5, 14)` (a Thursday)
-    dt is thusrday -> previous Friday is May 8th, 2026
+    ex: get most recent Friday when `ref = date(2026, 5, 14)` (a Thursday)
+    ref is Thursday -> previous Friday is May 8th, 2026
 
-    Note: term "weekday" includes saturday and sunday so it's more like "day of the week"
+    Note: term "weekday" includes Saturday and Sunday (Mon=0..Sun=6).
     """
     if not (Weekday.MONDAY <= weekday <= Weekday.SUNDAY):
         raise ValueError(f"weekday must be in range 0..6 (Mon=0..Sun=6); got {weekday}")
-    ref = To.datetime(resolve(ref, strict=True) if ref else today())
+    ref_date = resolve(ref, strict=True) if ref is not None else today()
 
-    
-    current_weekday = ref.weekday()
-    delta = (current_weekday - weekday) % 7 # (modulus in python) print(-1 % 7) # 6
+    delta = (ref_date.weekday() - weekday) % 7
     if delta == 0 and not allow_same_day:
         delta = 7
-    return (ref - dt.timedelta(days=delta)).date()
-
-
+    return ref_date - dt.timedelta(days=delta)
 
 
 def next_weekday(
@@ -383,45 +402,16 @@ def next_weekday(
     allow_same_day: bool = True,
 ) -> dt.date:
     """
-    Return the next soonest occurrence of `day` ~~at 12:00am (00:00).~~
-
-    Parameters
-    ----------
-    ref:
-        Input datetime (naive or timezone-aware). tzinfo is preserved.
-    weekday:
-        Desired weekday as an int where Monday=0 ... Sunday=6 (ref.weekday()).
-    allow_same_day:
-        If `True` and `ref` falls on `weekday`, return that same date at 00:00.
-        If `False`, then if `ref` is on `weekday` but after 00:00, roll forward
-        to the following week's `weekday` at 00:00.
-
-    Returns
-    -------
-    date
-        A date representing the next soonest `weekday` ~~at midnight~~.
+    Return the next soonest occurrence of `weekday` (Mon=0..Sun=6).
+    - If `allow_same_day=True` and `ref` falls on `weekday`, returns `ref`'s date.
+    - If `allow_same_day=False` and `ref` falls on `weekday`, rolls forward 7 days.
     """
     if not (Weekday.MONDAY <= weekday <= Weekday.SUNDAY):
         raise ValueError(f"weekday must be in range 0..6 (Mon=0..Sun=6); got {weekday}")
-    ref = To.datetime(resolve(ref, strict=True) if ref else today())
+    ref_date = resolve(ref, strict=True) if ref is not None else today()
 
-
-    # If caller allows "same weekday", return midnight of dt's date when it matches.
-    if allow_same_day and ref.weekday() == weekday:
-        return ref.replace(hour=0, minute=0, second=0, microsecond=0)
-
-    # Compute days ahead to reach the target weekday (0..6)
-    days_ahead = (weekday - ref.weekday()) % 7
-
-    # Candidate: target weekday at midnight
-    candidate = (ref + dt.timedelta(days=days_ahead)).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-
-    # If candidate is earlier than dt (e.g., dt is target weekday later in the day),
-    # then roll forward one week.
-    if candidate < ref:
-        candidate += dt.timedelta(days=7)
-
-    return candidate.date()
+    days_ahead = (weekday - ref_date.weekday()) % 7
+    if days_ahead == 0 and not allow_same_day:
+        days_ahead = 7
+    return ref_date + dt.timedelta(days=days_ahead)
 

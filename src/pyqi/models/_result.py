@@ -5,10 +5,19 @@
 from __future__ import annotations
 from typing import (Generic, Optional, TypeVar, Any)
 from lute import LogMsg
-from ..utils import (export, HasDunderName, safe)
+from ..utils import (export, HasDunderName)
+from .._json import serialize as _json_serialize
 from json import dumps
 
 T = TypeVar("T")
+
+
+def _serialize_safe(value: Any, /) -> Any:
+    try:
+        return _json_serialize(value)
+    except Exception:
+        return str(value)
+
 
 class Result(Generic[T]):
     """
@@ -49,7 +58,8 @@ class Result(Generic[T]):
             )
         )
         self.message = (
-            None if message is None or isinstance(message, str) 
+            None if message is None 
+            else message if isinstance(message, str) 
             else message._format()
         )
         # self._result_timestamp = datetime.now()
@@ -64,27 +74,21 @@ class Result(Generic[T]):
         # self.notes.append(note)
 
     def to_dict(self) -> dict[str, Any]:
-        _data = (
-        #     safe.invoke_method(self.data, "__dict__") 
-        #     if self.data and hasattr(self.data, "__dict__") 
-            safe.invoke_method(self.data, "to_dict") 
-            if self.data and hasattr(self.data, "to_dict") 
-            else str(self.data) if self.data 
-            else None
-        )
         return {
             "source": self.source,
             # "timestamp": self._result_timestamp.isoformat(),
             "success": self.success,
             "message": self.message,
-            "data": _data,
-            "error": str(self.error) if self.error else None,
-            "notes": self.notes,
-            "kwargs": self.kwargs
+            "data": None if self.data is None else _serialize_safe(self.data),
+            "error": str(self.error) if self.error is not None else None,
+            "notes": [_serialize_safe(n) for n in self.notes],
+            "kwargs": {k: _serialize_safe(v) for k, v in self.kwargs.items()},
         }
 
     def __str__(self) -> str:
-        return f"{self.__class__.__name__}<T>" + dumps(self.to_dict(), indent=4)
+        return f"{self.__class__.__name__}<T>" + dumps(
+            self.to_dict(), indent=4, ensure_ascii=False, default=str
+        )
     
     @classmethod
     def ok(cls, 

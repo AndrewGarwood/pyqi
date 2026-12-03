@@ -30,9 +30,13 @@ class FilterGroupDict(TypedDict):
 def is_filter_group_dict(value: Any, /) -> TypeGuard[FilterGroupDict]:
     return (
         isinstance(value, Mapping)
-        and LogicalOperator.can_resolve(value.get("operator", None))
+        and isinstance(value.get("operator", None), str)
+        and LogicalOperator.can_resolve(value["operator"])
         and isinstance(value.get("filters", None), list)
-        and all(is_filter_dict(x) for x in value["filters"])
+        and all(
+            is_filter_dict(x) or is_filter_group_dict(x)
+            for x in value["filters"]
+        )
     )
 
 
@@ -109,7 +113,9 @@ class FilterGroup(Json.Serial[FilterGroupDict]):
             if (isinstance(item, Filter)):
                 if (item.field in valid_fields): valid_filters.append(item)
                 continue
-            _filters = FilterGroup.get_valid_filter_items(item.filters, valid_fields)
+            _filters = FilterGroup.get_valid_filter_items(
+                item.filters, valid_fields, _raise_on_empty=False
+            )
             if (_filters):
                 valid_filters.append(item.with_filters(_filters))
         if (not valid_filters and _raise_on_empty):
@@ -141,4 +147,9 @@ class FilterGroup(Json.Serial[FilterGroupDict]):
             filters=filters,
         )
     
-__all__ = export(LogicalOperator, FilterGroupDict, FilterGroup)
+__all__ = export(
+    LogicalOperator, 
+    FilterGroupDict, 
+    FilterGroup, 
+    is_filter_group_dict
+)

@@ -62,11 +62,12 @@ class SpreadsheetFileExt(MetaEnum):
 
     @classmethod
     @cache
-    def excel_extensions(cls) -> list[str]:
+    def excel_extensions(cls) -> tuple[str, ...]:
         """
-        *`@returns`* `list(v.value for v in cls.members() if v.meta.is_excel)`
+        - `@cache`
+        - *`@returns`* `list(v.value for v in cls.members() if v.meta.is_excel)`
         """
-        return list(v.value for v in cls.members() if v.meta.is_excel)
+        return tuple(v.value for v in cls.members() if v.meta.is_excel)
 
 
 __all__ = export(SpreadsheetMeta, SpreadsheetFileExt)

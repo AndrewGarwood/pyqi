@@ -2,6 +2,7 @@
 *`@file`* `io/_csv`
 """
 
+import csv
 from pathlib import Path
 from ._enum import BaseStrEnum
 from ..utils import export
@@ -29,16 +30,29 @@ def get_header_length(
     path: str | Path, 
     /, 
     encoding: str = "utf-8", 
-    delimiter: str | Delimiter = "\t"
+    delimiter: str | Delimiter | None = None,
 ) -> int:
     """ 
-    *`@returns`* `num_cols: int` = `0 if not header else len(header.split(delimiter))`
+    Parse the first record of a delimited text file and return its column count
+    (or `0` if the file/header is empty).
+    - When `delimiter is None`, uses `","` for `.csv` files and `"\\t"` otherwise.
+    - Uses `csv.reader` for single-character delimiters so quoted delimiters are
+      handled properly; falls back to `str.split` for multi-character delimiters.
     """
-    with Path(path).open("r", encoding=encoding) as f:
-        header = f.readline().rstrip("\r\n")
-        if not header:
+    p = Path(path)
+    resolved_delim = (
+        str(delimiter) if delimiter is not None
+        else Delimiter.COMMA.value if p.suffix.casefold() == ".csv"
+        else Delimiter.TAB.value
+    )
+    if len(resolved_delim) == 1:
+        with p.open("r", encoding=encoding, newline="") as f:
+            header = next(csv.reader(f, delimiter=resolved_delim), None)
+            return len(header) if header else 0
+    with p.open("r", encoding=encoding) as f:
+        header_line = f.readline().rstrip("\r\n")
+        if not header_line:
             return 0
-        ncols = len(header.split(delimiter))
-        return ncols
+        return len(header_line.split(resolved_delim))
 
 __all__ = export(Delimiter, get_header_length)

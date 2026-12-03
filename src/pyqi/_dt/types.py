@@ -35,7 +35,7 @@ class ComputeDateOptions(Json.Serial[ComputeDateOptionsDict]):
     def from_dict(cls, data: ComputeDateOptionsDict | dict[str, Any], /) -> Self:
         try:
             return cls(
-                anchor=parser.parse(data["anchor"]) if "anchor" in data else None,
+                anchor=parser.parse(data["anchor"]).date() if data.get("anchor") is not None else None,
                 year_offset=data.get("year_offset", 0),
                 month_offset=data.get("month_offset", 0),
                 day_offset=data.get("day_offset", 0),

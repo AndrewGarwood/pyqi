@@ -13,17 +13,15 @@ def resolve_str_input(s: StrInput, /, require_non_empty: bool=True) -> tuple[str
     result: tuple[str,...] | None = None
     if isinstance(s, str): 
         result = (s,)
-    elif isinstance(s, list):
+    elif isinstance(s, Sequence):
         result = tuple(s)
-    elif isinstance(s, tuple):
-        result = s
     else:
         raise ValueError(LogMsg(
             f"Unsupported type for StrInput.",
             expected="str | Sequence[str]",
             received=f"{type(s)=}"
         ))
-    if (require_non_empty and not all(result)):
+    if (require_non_empty and not result or not all(result)):
         raise ValueError(LogMsg(
             f"Received invalid StrInput",
             received=s,

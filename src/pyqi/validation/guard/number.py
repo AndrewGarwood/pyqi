@@ -40,7 +40,7 @@ __all__ = export(
     is_float, 
     is_number, 
     is_positive_integer, 
-    is_positive_integer, 
+    is_positive_number, 
     is_non_negative_number,
     is_non_negative_integer
 )

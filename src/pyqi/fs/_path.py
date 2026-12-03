@@ -41,19 +41,19 @@ def to_path(
     resolve: bool=False
 ) -> Path:
     """ 
-    *`@returns`* `(Path(p) if not isinstance(p, Path) else p)`
-    - `if ((expanduser or expanduser == 'auto') and p starts with '~')` 
-        `return p.expanduser()`
-    - `elif resolve: return p.resolve()`
-    - `else p`
+    *`@returns`* `p (Path)` 
+    - `p = (Path(p) if not isinstance(p, Path) else p)`
+    - `if ((expanduser or expanduser == 'auto') and p starts with '~') → p = p.expanduser()`
+    - `return p.resolve() if resolve else p`
     """
     p = Path(path) if not isinstance(path, Path) else path
     should_expand = (
         (expanduser=='auto' or expanduser) and str(p).startswith('~')
     )
+    if (should_expand):
+        p = p.expanduser()
     return (
-        p.expanduser() if should_expand
-        else p.resolve() if resolve 
+        p.resolve() if resolve 
         else p
     )
 
@@ -161,7 +161,7 @@ def dated_filename(
             case RenameOperation.PREPEND:
                 result = f"{_datestamp}_{filename}"
             case RenameOperation.APPEND:
-                result = f"{filename.rsplit('.')[0]}_{_datestamp}{ext}"
+                result = f"{filename[:-len(ext)]}_{_datestamp}{ext}"
             case RenameOperation.REPLACE:
                 result = resolve_optional_date_code(ref, filename)
             case 'auto':
@@ -175,7 +175,6 @@ def dated_filename(
                     how, "how", "Unsupported operation", RenameOperation, "Literal['auto']"
                 ))
     return result
-    return f"{_datestamp}_{filename}" if filename != ext else f"{_datestamp}{ext}"
 
 def is_nonlocal(
     path: StrPath,
