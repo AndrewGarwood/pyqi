@@ -45,7 +45,7 @@ def size_of(path: StrPath, /) -> int:
             else size_of_file(path)
         )
     except Exception as e:
-        raise RuntimeError(LogMsg.err(e))
+        raise RuntimeError(LogMsg.err(e)) from e
 
 def get_stat(path: StrPath, /):
     path = to_path(path)

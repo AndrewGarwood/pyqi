@@ -4,20 +4,20 @@
 from __future__ import annotations
 from collections.abc import (Mapping)
 from typing import (Any, TypeAlias, TypeVar, TypeGuard, Protocol, runtime_checkable)
-from ..types import Primitive, is_primitive
+from ..types import (Primitive, is_primitive, SupportsToDict)
 from .. import _array as Array
 
 T = TypeVar("T", bound=(Mapping))
-T_co = TypeVar("T_co", bound=(Mapping), covariant=True)
+# T_co = TypeVar("T_co", bound=(Mapping), covariant=True)
 
-@runtime_checkable
-class SupportsToDict(Protocol[T_co]):
-    """ 
-    `@runtime_checkable`
-    - obj has `def to_dict(self) -> Mapping`
-    """
-    def to_dict(self) -> T_co: 
-        ...
+# @runtime_checkable
+# class SupportsToDict(Protocol[T_co]):
+#     """ 
+#     `@runtime_checkable`
+#     - obj has `def to_dict(self) -> Mapping`
+#     """
+#     def to_dict(self) -> T_co: 
+#         ...
 
 JsonRawSequence: TypeAlias = str | bytes | bytearray
 JsonScalar: TypeAlias = Primitive

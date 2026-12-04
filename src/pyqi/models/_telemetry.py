@@ -69,13 +69,13 @@ class Telemetry:
         )
 
     @property
-    def elapsed(self) -> float | None:
+    def elapsed(self) -> float:
         """ 
-        *`@returns`* `(self._ended_monotonic or time.monotonic()) - (self._started_monotonic)`
-        - or `None` `if self._started_monotonic is None`
+        - *`@returns`* `(self._ended_monotonic or time.monotonic()) - (self._started_monotonic)`
+        - *`@raises`* `RuntimeError` if `self.start()` has not been called
         """
         if self._started_monotonic is None:
-            return None
+            raise RuntimeError("Telemetry has not been started")
         end = self._ended_monotonic or time.monotonic()
         return end - self._started_monotonic
 
@@ -83,7 +83,7 @@ class Telemetry:
         return {
             "started_at": self._started_at.isoformat() if self._started_at else None,
             "ended_at": self._ended_at.isoformat() if self._ended_at else None,
-            "elapsed": self.elapsed
+            "elapsed": self.elapsed if self._started_monotonic is not None else None
         }
 
     def __str__(self):

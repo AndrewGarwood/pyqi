@@ -4,7 +4,7 @@
 import os, re
 from datetime import date, datetime
 from pathlib import Path, PurePath
-from typing import Callable, Literal, Optional
+from typing import Callable, Literal
 from lute import LogMsg
 from .types import (RenameOperation, StrPath, TargetExt, DataExt)
 from .._dt._format import (FormatString, resolve_optional_date_code, can_format)
@@ -85,7 +85,7 @@ def home() -> Path:
 def lname(
     path: StrPath, 
     /, 
-    prefix: Optional[Literal['~', '$', '...'] | str]='~',
+    prefix: Literal['~', '$', '...'] | str | None='~',
     depth: int=2,
     sep: str = "/"
 ):
@@ -124,7 +124,7 @@ def dated_folder(
 
 def dated_filename(
     base: str="",
-    ext: Optional[DataExt | str] = None,
+    ext: DataExt | str | None = None,
     ref: date | datetime | None = None,
     fmt: FormatString | str=FormatString.YMD_DOT,
     how: RenameOperation | Literal['auto']= RenameOperation.PREPEND

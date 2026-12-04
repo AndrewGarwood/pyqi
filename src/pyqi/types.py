@@ -5,10 +5,13 @@ from typing import (
     Iterable, TypeAlias, TypeGuard, Any, TypeVar, 
     Protocol, runtime_checkable
 )
+from collections.abc import (Mapping)
 from .utils import export
 
 T = TypeVar('T')
+MappingT_co = TypeVar("MappingT_co", bound=Mapping, covariant=True)
 T_CNTRV = TypeVar("T_CNTRV", contravariant=True)
+
 
 Primitive: TypeAlias = str | int | float | bool | None
 
@@ -19,6 +22,7 @@ Atomic: TypeAlias = str | bytes | bytearray
 
 def is_atomic(value: Any, /) -> TypeGuard[Atomic]:
     return isinstance(value, (str, bytes, bytearray))
+
 
 Arbitrary: TypeAlias = T | Iterable[T]
 Resolved: TypeAlias = tuple[T, ...]
@@ -73,9 +77,19 @@ class SupportsComparison(Protocol[T_CNTRV]):
     def __lt__(self, other: T_CNTRV, /) -> bool: ...
     def __gt__(self, other: T_CNTRV, /) -> bool: ...
 
+
+@runtime_checkable
+class SupportsToDict(Protocol[MappingT_co]):
+    """ 
+    `@runtime_checkable`
+    - obj has `def to_dict(self) -> Mapping`
+    """
+    def to_dict(self) -> MappingT_co: ...
+
 __all__ = export(
     "Primitive", "Atomic", is_primitive, is_atomic, 
     "Arbitrary", "Resolved", resolve_arbitrary, 
     cached_classproperty,
-    SupportsComparison
+    SupportsComparison,
+    SupportsToDict
 )

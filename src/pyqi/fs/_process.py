@@ -27,7 +27,7 @@ def kill_procs(procs: list[psutil.Process], /, timeout: float=5.0) -> list[psuti
             psutil.TimeoutExpired,
             OSError,
         ) as e:
-            mlog.warning(LogMsg.err(error=e, pid=getattr(p, "pid", None)))
+            mlog.warning(LogMsg.err(e, pid=getattr(p, "pid", None)))
             continue
     return killed
 
@@ -51,9 +51,8 @@ def terminate_process_instances(exepath: StrPath, /) -> int:
             OSError,
             Exception,
         ) as e:
-            mlog.warning(LogMsg(
+            mlog.warning(LogMsg.err(e,
                 f"Encountered error during psutil.process_iter",
-                error=str(e),
                 exepath=str(exepath)
             ))
             continue
@@ -96,9 +95,8 @@ def launch_executable(exepath: StrPath, /, terminate_existing: bool=True) -> boo
                 OSError,
                 Exception,
             ) as e:
-                print(LogMsg(
+                print(LogMsg.err(e,
                     f"Encountered error during psutil.process_iter",
-                    error=str(e),
                     exepath=str(exepath)
                 ))
                 continue

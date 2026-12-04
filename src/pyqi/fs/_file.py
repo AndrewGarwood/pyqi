@@ -101,8 +101,9 @@ def copy_file(
 ) -> Path:
     """
     wrapper for `shutil.copy2()`
-    - *`@param`* `dst` can be filepath or dirpath, resolves to filepath
-    - *`@returns`* `dst (Path)` resolved dst filepath
+    - *`@param`* `dst` can be `filepath` or `dirpath`, resolves to `filepath`
+        - assumes `dst` directory already exists
+    - *`@returns`* `dst (Path)` resolved `dst` filepath
     """
     try:
         src = to_path(src)
@@ -115,10 +116,9 @@ def copy_file(
             dst = dst.joinpath(src.name) if dst.is_dir() else dst
         
         if is_file(dst):
-            if overwrite:
-                dst.unlink()
-            else:
+            if (not overwrite):
                 raise FileExistsError(f"{dst.name=} already exists in dir {dst.parent=}")
+            dst.unlink()
         shutil.copy2(src=src, dst=dst)
         return dst
     except Exception as e:
