@@ -150,7 +150,10 @@ def _matches(
     require_all: bool=False,
 ) -> bool:
     """
-    uses `re.search`
+    - uses `re.search`
+    
+    - **caveat** for now, if `target` is/contains a pattern, 
+    the pattern's flags are not modified by param `ignore_case`
     """
     _resolved_target_value = resolve_arbitrary(target)
     _resolved_pats: list[re.Pattern[str]] = []
