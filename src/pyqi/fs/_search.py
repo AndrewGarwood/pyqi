@@ -16,7 +16,7 @@ def get_directory_files(
     recursive: bool=False, 
     filter_fn: Callable[[str], bool] | None=None,
     *,
-    match_on: Literal["name", "stem", "both"] = "both",
+    match_on: Literal["name", "stem", "either"] = "either",
 ) -> list[Path]: # , exclude_dirs: list[str]=['.archive']
     target_files: list[Path] = []
     dir = to_path(dir)
