@@ -16,7 +16,7 @@ def get_directory_files(
     recursive: bool=False, 
     filter_fn: Callable[[str], bool] | None=None,
     *,
-    match_on: Literal["name", "stem"] = "name",
+    match_on: Literal["name", "stem", "both"] = "both",
 ) -> list[Path]: # , exclude_dirs: list[str]=['.archive']
     target_files: list[Path] = []
     dir = to_path(dir)
@@ -27,8 +27,12 @@ def get_directory_files(
                 continue
             _path = Path(root).joinpath(f)
             if filter_fn:
-                target_text = _path.stem if match_on == "stem" else _path.name
-                if not filter_fn(target_text):
+                _candidates = (
+                    [_path.stem] if match_on == "stem" 
+                    else [_path.name] if match_on == "name" 
+                    else [_path.stem, _path.name]
+                )
+                if not Array.some(_candidates, filter_fn):
                     continue
             target_files.append(_path)
         if not recursive:
@@ -188,8 +192,8 @@ def get_timesorted_files(
     target_files = get_directory_files(
         parent, 
         target_ext, 
-        False, 
-        filter_fn
+        recursive=False, 
+        filter_fn=filter_fn
     )
     get_date_str = (
         (lambda s: s.split("_", 1)[0]) if get_date_str is None 
