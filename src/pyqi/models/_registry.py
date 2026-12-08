@@ -1,16 +1,14 @@
 """
 *`@file`* `pyqi/models/_registry`
 """
-from __future__ import annotations
+from __future__ import annotations as _annotations
 from collections.abc import (Callable, Mapping)
 from types import MappingProxyType
-from typing import (Any, Generic, Iterator, TypeVar, cast, ParamSpec)
+from typing import (Any, Generic, Iterator, Self, TypeVar, cast, ParamSpec)
 from ._enum import BaseStrEnum
 from enum import StrEnum
-from ..utils import export
-
-import lute
-LogMsg = lute.LogMsg
+from pyqi.utils.module import export
+from lute import LogMsg, annotate
 
 # TODO: separate files...
 
@@ -32,6 +30,7 @@ class Registry(Generic[K, R]):
         enum_type: type[K],
         normalize_key: Callable[[K | str], K] | None = None,
         name: str | None=None,
+        fn_map: Mapping[K | str, Callable[..., R]] | None = None,
     ) -> None:
         """
         - enum_type (type[K]): enum class
@@ -52,8 +51,26 @@ class Registry(Generic[K, R]):
             ))
         self._normalize_key = normalizer
         self._functions: dict[K, Callable[..., R]] = dict()
-        
+        if fn_map:
+            for k, v in fn_map.items():
+                self._functions[self._normalize_key(k)] = v
 
+    @classmethod
+    def from_mapping(
+        cls, 
+        fn_map: Mapping[K | str, Callable[..., R]], 
+        /,
+        enum_type: type[K],
+        normalize_key: Callable[[K | str], K] | None = None,
+        name: str | None=None,
+    ) -> Self:
+        return cls(
+            enum_type=enum_type, 
+            name=name, 
+            normalize_key=normalize_key, 
+            fn_map=fn_map
+        )
+    
     @property
     def name(self) -> str: 
         return self._name
@@ -96,8 +113,8 @@ class Registry(Generic[K, R]):
                 existing = self._functions[normalized_key]
                 raise DuplicateRegistrationError(LogMsg(
                     f"{normalized_key!r} is already registered in {self._name!r}",
-                    existing=lute.annotate(existing),
-                    proposed=lute.annotate(function)
+                    existing=annotate(existing),
+                    proposed=annotate(function)
                 ))
             self._functions[normalized_key] = cast(
                 Callable[..., R],
@@ -142,7 +159,7 @@ class Registry(Generic[K, R]):
         except Exception as e:
             raise RegistryCallError(LogMsg.err(e,
                 f"Error calling {normalized_key!r} from {self._name!r};",
-                registered_function=lute.annotate(function),
+                registered_function=annotate(function),
                 args=str(args),
                 kwargs=str(kwargs)
             )) from e
@@ -160,7 +177,7 @@ class Registry(Generic[K, R]):
         return self._functions.values()
     def items(self):
         return self._functions.items()
-    
+
     def as_mapping(self) -> Mapping[K, Callable[..., R]]:
         """
         Return a read-only view of the registry.
@@ -252,14 +269,39 @@ class TypedRegistry(Generic[K, P, R]):
     def __init__(
         self,
         enum_type: type[K],
-        *,
-        normalize_key: Callable[[K | str], K],
+        normalize_key: Callable[[K | str], K] | None = None,
         name: str | None = None,
+        fn_map: Mapping[K | str, F] | None = None,
     ) -> None:
         self._enum_type = enum_type
-        self._normalize_key = normalize_key
+        normalizer = (
+            normalize_key if normalize_key is not None 
+            else enum_type.resolve if issubclass(enum_type, BaseStrEnum) 
+            else None
+        )
+        if (not normalizer):
+            raise RuntimeError(LogMsg(
+                f"argument 'normalize_key' is required when enum_type is not BaseStrEnum"
+            ))
+        self._normalize_key = normalizer
         self._name = name or f"{type(self).__name__}<{enum_type.__name__}>"
         self._functions: dict[K, Callable[P, R]] = {}
+        if fn_map:
+            for k, fn in fn_map.items():
+                self._functions[self._normalize_key(k)] = fn
+
+    @classmethod
+    def from_mapping(
+        cls, 
+        fn_map: Mapping[K | str, F], 
+        /, 
+        enum_type: type[K], 
+        normalize_key: Callable[[K | str], K] | None, 
+        name: str | None = None
+    ) -> Self:
+        return cls(enum_type, normalize_key=normalize_key, name=name, fn_map=fn_map)
+
+
 
     @property
     def name(self) -> str: 
@@ -269,7 +311,7 @@ class TypedRegistry(Generic[K, P, R]):
     def enum_type(self) -> type[K]:
         return self._enum_type
 
-    def normalize_key(self, key: K | str) -> K: 
+    def normalize_key(self, key: K | str, /) -> K: 
         try:
             return self._normalize_key(key)
         except RegistryKeyError:
@@ -314,8 +356,8 @@ class TypedRegistry(Generic[K, P, R]):
                 raise DuplicateRegistrationError(LogMsg(
                     f"{normalized_key!r} is already registered.",
                     registry_name=self._name,
-                    existing=lute.annotate(existing),
-                    proposed=lute.annotate(function)
+                    existing=annotate(existing),
+                    proposed=annotate(function)
                 ))
             self._functions[normalized_key] = function
             return function
@@ -383,7 +425,7 @@ class TypedRegistry(Generic[K, P, R]):
             raise RegistryCallError(LogMsg.err(
                 e,
                 f"Error calling {normalized_key!r} from {self._name!r};",
-                registered_function=lute.annotate(function),
+                registered_function=annotate(function),
                 args=str(args),
                 kwargs=str(kwargs)
             )) from e
@@ -515,9 +557,9 @@ class CallableRegistry(Generic[K, F]):
     def __init__(
         self,
         enum_type: type[K],
-        *,
         normalize_key: Callable[[K | str], K] | None = None,
         name: str | None = None,
+        fn_map: Mapping[K | str, F] | None = None,
     ) -> None:
         """
         Initialize the registry.
@@ -567,6 +609,9 @@ class CallableRegistry(Generic[K, F]):
 
         self._normalize_key = normalizer
         self._functions = {}
+        if fn_map:
+            for k, fn in fn_map.items():
+                self._functions[self._normalize_key(k)] = fn
 
     @property
     def name(self) -> str:
@@ -577,6 +622,19 @@ class CallableRegistry(Generic[K, F]):
     def enum_type(self) -> type[K]:
         """Return the enum type used for registry keys."""
         return self._enum_type
+
+
+    @classmethod
+    def from_mapping(
+        cls, 
+        fn_map: Mapping[K | str, F],
+        /,
+        enum_type: type[K],
+        normalize_key: Callable[[K | str], K] | None = None,
+        name: str | None = None,
+    ) -> Self:
+        return cls(enum_type, normalize_key=normalize_key, name=name, fn_map=fn_map)
+
 
     def normalize_key(
         self,
@@ -634,14 +692,12 @@ class CallableRegistry(Generic[K, F]):
 
         def decorator(function: F) -> F:
             if not callable(function):
-                raise TypeError(
-                    LogMsg(
-                        "Registered value must be callable.",
-                        registry_name=self._name,
-                        key=repr(normalized_key),
-                        received_type=type(function).__name__,
-                    )
-                )
+                raise TypeError(LogMsg(
+                    "Registered value must be callable.",
+                    registry_name=self._name,
+                    key=repr(normalized_key),
+                    received_type=type(function).__name__,
+                ))
 
             if (
                 not replace
@@ -649,14 +705,12 @@ class CallableRegistry(Generic[K, F]):
             ):
                 existing = self._functions[normalized_key]
 
-                raise DuplicateRegistrationError(
-                    LogMsg(
-                        f"{normalized_key!r} is already registered.",
-                        registry_name=self._name,
-                        existing=lute.annotate(existing),
-                        proposed=lute.annotate(function),
-                    )
-                )
+                raise DuplicateRegistrationError(LogMsg(
+                    f"{normalized_key!r} is already registered.",
+                    registry_name=self._name,
+                    existing=annotate(existing),
+                    proposed=annotate(function),
+                ))
 
             self._functions[normalized_key] = function
             return function
@@ -701,13 +755,11 @@ class CallableRegistry(Generic[K, F]):
         try:
             return self._functions[normalized_key]
         except KeyError as e:
-            raise RegistryKeyError(
-                LogMsg.err(
-                    e,
-                    f"{normalized_key!r} is not registered "
-                    f"in {self._name!r}",
-                )
-            ) from e
+            raise RegistryKeyError(LogMsg.err(
+                e,
+                f"{normalized_key!r} is not registered "
+                f"in {self._name!r}",
+            )) from e
 
     def call(
         self,
@@ -734,16 +786,14 @@ class CallableRegistry(Generic[K, F]):
         try:
             return function(*args, **kwargs)
         except Exception as e:
-            raise RegistryCallError(
-                LogMsg.err(
-                    e,
-                    f"Error calling {normalized_key!r} "
-                    f"from {self._name!r};",
-                    registered_function=lute.annotate(function),
-                    args=repr(args),
-                    kwargs=repr(kwargs),
-                )
-            ) from e
+            raise RegistryCallError(LogMsg.err(
+                e,
+                f"Error calling {normalized_key!r} "
+                f"from {self._name!r};",
+                registered_function=annotate(function),
+                args=repr(args),
+                kwargs=repr(kwargs),
+            )) from e
 
     def unregister(
         self,
@@ -776,13 +826,11 @@ class CallableRegistry(Generic[K, F]):
         try:
             return self._functions.pop(normalized_key)
         except KeyError as e:
-            raise RegistryKeyError(
-                LogMsg.err(
-                    e,
-                    f"{normalized_key!r} is not registered "
-                    f"in {self._name!r}",
-                )
-            ) from e
+            raise RegistryKeyError(LogMsg.err(
+                e,
+                f"{normalized_key!r} is not registered "
+                f"in {self._name!r}",
+            )) from e
 
     def is_registered(
         self,
