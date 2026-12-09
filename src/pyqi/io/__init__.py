@@ -1,9 +1,10 @@
 """
-*`@module`* `io/__init__`
+*`@module`* `io`
 """
 
 
 from .text import (
     read_list,
-    write_list
+    write_list,
+    read_first_line
 )

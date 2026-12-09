@@ -9,6 +9,21 @@ T = TypeVar('T')
 
 StrPath: TypeAlias = str | Path
 
+def read_first_line(path: StrPath, /, encoding: str = "utf-8-sig") -> str:
+    """
+    reads the first *physical* line (e.g. the header row)
+    - *`@returns`* `str` - an empty string if the file is empty.
+    - *`@raises`* `FileNotFoundError` if the file doesn't exist.
+    
+    - Works with `.txt, .csv, and .tsv` files.
+    - Reads only the first line, without loading the entire file into memory.
+    - Removes trailing newline characters (`'\\r\\n'` or `'\\n'`) while preserving other whitespace.
+    - default `encoding='utf-8-sig'` to handle an optional UTF-8 BOM (commonly found in CSV exports)
+    """
+    with Path(path).open("r", encoding=encoding) as f:
+        return f.readline().rstrip("\r\n")
+
+
 def read_list(
     path: StrPath, 
     /, 
