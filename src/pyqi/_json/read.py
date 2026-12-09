@@ -29,6 +29,9 @@ def file(path: StrPath, /, **kwargs) -> JsonValue:
         )))
         raise
 
+# TODO: maybe just return `Any` 
+# b/c probably not computationally worth it doing SomeTypedDict(**Json.read_object(path))
+# and would indicate that caller should verify/type guard etc.
 def object(path: StrPath, /, **kwargs) -> dict[str, Any]: # JsonObject
     try:
         with Path(path).open('r', encoding="utf-8") as f:

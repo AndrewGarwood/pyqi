@@ -69,6 +69,8 @@ class FormatString(BaseStrEnum):
 
     MY_SLASH ="%m/%Y"
 
+    YM_HYPHEN = "%Y-%m"
+
     DMY_DOT = "%d.%m.%Y"
 
     @staticmethod
