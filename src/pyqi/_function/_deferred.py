@@ -41,7 +41,7 @@ class Deferred(Generic[P, R]):
     def __repr__(self) -> str:
         return (
             f"{self.__class__.__name__}("
-            f"fn={self.fn!r}, "
+            f"fn={self.fn.__name__ or self.fn!r}, "
             f"args={self._args!r}, "
             f"kwargs={self._kwargs!r})"
         )
