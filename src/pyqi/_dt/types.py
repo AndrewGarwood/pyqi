@@ -3,9 +3,9 @@
 """
 from dataclasses import dataclass
 import datetime as dt
-from typing import Literal, NotRequired, TypedDict, TypeAlias, Self
+from typing import Literal, NotRequired, TypedDict, TypeAlias, Self, Any
 from dateutil import parser
-from lute import Any, LogMsg
+from lute import LogMsg
 from pyqi.utils.module import (export)
 from .. import _json as Json
 
@@ -34,8 +34,12 @@ class ComputeDateOptions(Json.Serial[ComputeDateOptionsDict]):
     @classmethod
     def from_dict(cls, data: ComputeDateOptionsDict | dict[str, Any], /) -> Self:
         try:
+            _anchor_value = data.get('anchor')
+            _anchor_date: dt.date | None = None
+            if (_anchor_value is not None): 
+                _anchor_date = parser.parse(_anchor_value).date()
             return cls(
-                anchor=parser.parse(data["anchor"]).date() if data.get("anchor") is not None else None,
+                anchor=_anchor_date,
                 year_offset=data.get("year_offset", 0),
                 month_offset=data.get("month_offset", 0),
                 day_offset=data.get("day_offset", 0),
