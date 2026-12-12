@@ -21,6 +21,9 @@ def is_primitive(value: Any, /) -> TypeGuard[Primitive]:
 Atomic: TypeAlias = str | bytes | bytearray
 
 def is_atomic(value: Any, /) -> TypeGuard[Atomic]:
+    """
+    *`@returns`* `isinstance(value, (str, bytes, bytearray))`
+    """
     return isinstance(value, (str, bytes, bytearray))
 
 
