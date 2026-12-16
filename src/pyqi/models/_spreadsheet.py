@@ -2,6 +2,8 @@
 *`@file`* `io/models/_spreadsheet`
 """
 
+from pathlib import Path
+
 from ._enum import (MetaEnum)
 from dataclasses import dataclass
 from functools import cache

@@ -1,11 +1,12 @@
 """
 *`@file`* `io/_csv`
 """
-
+from __future__ import annotations as _annotations
 import csv
 from pathlib import Path
 from ._enum import BaseStrEnum
-from ..utils import export
+from pyqi.utils.module import export
+
 
 class Delimiter(BaseStrEnum):
     """
@@ -25,6 +26,8 @@ class Delimiter(BaseStrEnum):
     PIPE = "|"
     SEMICOLON = ";"
     COLON = ":"
+
+        
 
 def get_header_length(
     path: str | Path, 

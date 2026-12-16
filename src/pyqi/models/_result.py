@@ -3,10 +3,10 @@
 """
 
 from __future__ import annotations
-from typing import (Generic, Optional, TypeVar, Any)
+from typing import (Generic, TypeVar, Any)
 from lute import LogMsg
-from ..utils import (export, HasDunderName)
-from .._json import serialize as _json_serialize
+from pyqi.utils import (export, HasDunderName)
+from .._json import serialize as _json_serialize, SupportsToDict
 from json import dumps
 
 T = TypeVar("T")
@@ -14,6 +14,8 @@ T = TypeVar("T")
 
 def _serialize_safe(value: Any, /) -> Any:
     try:
+        if isinstance(value, SupportsToDict):
+            return value.to_dict()
         return _json_serialize(value)
     except Exception:
         return str(value)
@@ -24,23 +26,23 @@ class Result(Generic[T]):
     `Result(Generic[T])`
     ```
     success: bool
-    message: Optional[str]
-    data: Optional[T]
-    error: Optional[Exception | object]=None
+    message: str | None
+    data: T | None
+    error: BaseException | object | None=None
     ```
     """
     source: str
     success: bool
-    message: Optional[str]
-    data: Optional[T]
-    error: Optional[BaseException | object]=None
+    message: str | None
+    data: T | None
+    error: BaseException | object | None=None
     notes: list[Any]
     def __init__(self, 
-        source: Optional[str | HasDunderName]=None,
-        data: Optional[T]=None, 
-        success: Optional[bool]=None, 
-        message: Optional[str | LogMsg]=None, 
-        error: Optional[BaseException | object]=None,
+        source: str | HasDunderName | None=None,
+        data: T | None=None, 
+        success: bool | None=None, 
+        message: str | LogMsg | None=None, 
+        error: BaseException | object | None=None,
         # *notes,
         **kwargs
     ):
@@ -94,8 +96,8 @@ class Result(Generic[T]):
     def ok(cls, 
         source: str | HasDunderName,
         /, 
-        data: Optional[T] = None,
-        message: Optional[str | LogMsg] = None,
+        data: T | None = None,
+        message: str | LogMsg | None = None,
         **kwargs
     ) -> Result[T]:
         return cls(
@@ -112,9 +114,9 @@ class Result(Generic[T]):
         cls,
         source: str | HasDunderName, 
         /,
-        message: Optional[str | LogMsg] = None,
-        error: Optional[Exception] = None,
-        data: Optional[T] = None,
+        message: str | LogMsg | None = None,
+        error: Exception | None = None,
+        data: T | None = None,
         **kwargs
     ) -> Result[T]:
         return cls(
