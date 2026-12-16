@@ -145,26 +145,26 @@ class To():
 
 # TODO: make default set of holidays read in from file...
 def offset_business_day(
-    ref: DateValue | None = None,
+    anchor: DateValue | None = None,
     days: int = 1,
     holidays: Collection[DateValue] | None = None,
 ) -> dt.date:
     """
-    Offset `ref` by a signed number of business days.
+    Offset `anchor` by a signed number of business days.
 
     Business days are Monday-Friday, excluding dates supplied in
     `holidays`. The reference date is not counted as an offset day.
 
     Args:
-        ref:
+        anchor:
             Reference date. If a datetime is supplied, its date component
             is used. Defaults to today's date.
         days:
-            Signed number of business days by which to offset `ref`.
+            Signed number of business days by which to offset `anchor`.
 
             - Positive values move forward.
             - Negative values move backward.
-            - Zero returns `ref` unchanged.
+            - Zero returns `anchor` unchanged.
         holidays:
             Optional collection of dates that should not be considered
             business days.
@@ -197,11 +197,11 @@ def offset_business_day(
         raise TypeError(LogMsg(
             f"days must be an integer, got {type(days).__name__}"
         ))
-    ref_date = resolve(ref) if ref else today()
+    ref_date = resolve(anchor) if anchor else today()
     if not isinstance(ref_date, dt.date):
         raise TypeError(LogMsg(
             f"ref must be a date, datetime, valid date str, or None, "
-            f"{ref=} resolved to {type(ref_date).__name__} = {ref_date}"
+            f"{anchor=} resolved to {type(ref_date).__name__} = {ref_date}"
         ))
 
     if days == 0: return ref_date
@@ -227,7 +227,7 @@ def offset_business_day(
 
 
 def previous_business_day(
-    ref: DateValue | None = None,
+    anchor: DateValue | None = None,
     holidays: Collection[DateValue] | None = None,
 ) -> dt.date:
     """
@@ -255,14 +255,14 @@ def previous_business_day(
         ... )
         date(2026, 7, 2)
     """
-    return offset_business_day(ref, days=-1, holidays=holidays)
+    return offset_business_day(anchor, days=-1, holidays=holidays)
 
 
 def next_business_day(
-    ref: DateValue | None = None,
+    anchor: DateValue | None = None,
     holidays: Collection[DateValue] | None = None,
 ) -> dt.date:
-    return offset_business_day(ref, days=1, holidays=holidays)
+    return offset_business_day(anchor, days=1, holidays=holidays)
 
 
 def last_day_of_month(year: int, month: int) -> dt.date:
@@ -376,7 +376,7 @@ def compute_date(
 
 
 def previous_weekday(
-    ref: DateValue | None,
+    anchor: DateValue | None,
     weekday: Weekday,
     allow_same_day: bool = True,
 ) -> dt.date:
@@ -388,7 +388,7 @@ def previous_weekday(
     """
     if not (Weekday.MONDAY <= weekday <= Weekday.SUNDAY):
         raise ValueError(f"weekday must be in range 0..6 (Mon=0..Sun=6); got {weekday}")
-    ref_date = resolve(ref, strict=True) if ref is not None else today()
+    ref_date = resolve(anchor, strict=True) if anchor is not None else today()
 
     delta = (ref_date.weekday() - weekday) % 7
     if delta == 0 and not allow_same_day:
@@ -397,7 +397,7 @@ def previous_weekday(
 
 
 def next_weekday(
-    ref: DateValue | None,
+    anchor: DateValue | None,
     weekday: Weekday,
     allow_same_day: bool = True,
 ) -> dt.date:
@@ -408,7 +408,7 @@ def next_weekday(
     """
     if not (Weekday.MONDAY <= weekday <= Weekday.SUNDAY):
         raise ValueError(f"weekday must be in range 0..6 (Mon=0..Sun=6); got {weekday}")
-    ref_date = resolve(ref, strict=True) if ref is not None else today()
+    ref_date = resolve(anchor, strict=True) if anchor is not None else today()
 
     days_ahead = (weekday - ref_date.weekday()) % 7
     if days_ahead == 0 and not allow_same_day:

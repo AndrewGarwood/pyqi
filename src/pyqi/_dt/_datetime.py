@@ -90,16 +90,14 @@ class From():
         day: int | None=None
     ):
         _dt = strptime(v, fmt)
-        return (
-            dt.datetime(
-                year=year or _dt.year,
-                month=month or _dt.month,
-                day=day or _dt.day,
-                hour=_dt.hour,
-                minute=_dt.minute,
-                second=_dt.second,
-                microsecond=_dt.microsecond
-            )
+        return dt.datetime(
+            year=year or _dt.year,
+            month=month or _dt.month,
+            day=day or _dt.day,
+            hour=_dt.hour,
+            minute=_dt.minute,
+            second=_dt.second,
+            microsecond=_dt.microsecond
         )
         
 
