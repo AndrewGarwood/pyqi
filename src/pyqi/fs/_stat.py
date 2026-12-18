@@ -2,8 +2,45 @@
 *`@file`* `fs/_stat.py`
 """
 from ._path import (StrPath, to_path)
+from typing import Callable, Literal, overload
 from .types import SizeUnit
 from lute import LogMsg
+from pyqi.utils.module import export
+from hashlib import file_digest as hashlib_file_digest, _Hash
+
+
+@overload
+def get_digest(
+    path: StrPath, 
+    /, 
+    digest: (str | Literal['sha256'] | Callable[..., _Hash]),
+    *,
+    hex: Literal[True] = True
+) -> str: ...
+
+@overload
+def get_digest(
+    path: StrPath, 
+    /, 
+    digest: (str | Literal['sha256'] | Callable[..., _Hash]),
+    *,
+    hex: Literal[False]
+) -> _Hash: ...
+
+def get_digest(
+    path: StrPath, 
+    /, 
+    digest: (str | Literal['sha256'] | Callable[..., _Hash]),
+    *,
+    hex: bool = True
+):
+    """
+    *`@returns`* `hashlib.file_digest(resolved_src, digest).hexdigest()`
+    """
+    path = to_path(path)
+    with path.open('rb') as f:
+        d = hashlib_file_digest(f, digest)
+        return d.hexdigest() if hex else d
 
 
 def format_bytestr(num_bytes: int, /) -> str:
@@ -55,3 +92,13 @@ def get_stat(path: StrPath, /):
             path=str(path)
         ))
     return path.stat()
+
+
+__all__ = export(
+    get_digest, 
+    format_bytestr, 
+    size_of_file, 
+    size_of_dir, 
+    size_of, 
+    get_stat
+)
