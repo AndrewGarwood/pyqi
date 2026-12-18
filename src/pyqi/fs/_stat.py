@@ -2,18 +2,17 @@
 *`@file`* `fs/_stat.py`
 """
 from ._path import (StrPath, to_path)
-from typing import Callable, Literal, overload
-from .types import SizeUnit
+from typing import Any, Callable, Literal, overload
+from .types import SizeUnit, HashObject
 from lute import LogMsg
 from pyqi.utils.module import export
-from hashlib import file_digest as hashlib_file_digest, _Hash
-
+import hashlib
 
 @overload
 def get_digest(
     path: StrPath, 
     /, 
-    digest: (str | Literal['sha256'] | Callable[..., _Hash]),
+    digest: (str | Literal['sha256'] | Callable[[], HashObject]),
     *,
     hex: Literal[True] = True
 ) -> str: ...
@@ -22,24 +21,25 @@ def get_digest(
 def get_digest(
     path: StrPath, 
     /, 
-    digest: (str | Literal['sha256'] | Callable[..., _Hash]),
+    digest: (str | Literal['sha256'] | Callable[[], HashObject]),
     *,
     hex: Literal[False]
-) -> _Hash: ...
+) -> HashObject: ...
 
 def get_digest(
     path: StrPath, 
     /, 
-    digest: (str | Literal['sha256'] | Callable[..., _Hash]),
+    digest: (str | Literal['sha256'] | Callable[[], HashObject]),
     *,
     hex: bool = True
-):
+) -> str | HashObject:
     """
-    *`@returns`* `hashlib.file_digest(resolved_src, digest).hexdigest()`
+    - *`@param`* `digest` `"must either be a hash algorithm name as a str, a hash constructor, or a callable that returns a hash object"`
+    - *`@returns`* `hashlib.file_digest(resolved_src, digest).hexdigest()`
     """
     path = to_path(path)
     with path.open('rb') as f:
-        d = hashlib_file_digest(f, digest)
+        d = hashlib.file_digest(f, digest)
         return d.hexdigest() if hex else d
 
 

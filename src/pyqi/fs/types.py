@@ -1,8 +1,10 @@
 """
 *`@file`* `fs/types.py`
 """
+from __future__ import annotations as _annotations
 from pathlib import Path
-from typing import TypeAlias, Sequence, Literal
+from typing import Any, Protocol, TypeAlias, Sequence, Literal, runtime_checkable
+from typing_extensions import Buffer
 from .._string._enum import BaseStrEnum
 from enum import auto
 
@@ -58,7 +60,33 @@ class SizeUnit(BaseStrEnum):
     GIGABYTE = "GB"
     TERRABYTE = "TB"
 
+@runtime_checkable
+class HashObject(Protocol):
+    """
+    *`@protocol`* `runtime_checkable`
+    - b/c can't import `_Hash` or `HASH` from `hashlib`
+    ```
+    (type) _Hash = HASH
+    # hash is an object used to calculate a checksum of a string of information.
+    #Methods:
+    update() # updates the current digest with an additional string
+    digest() # return the current digest value
+    hexdigest() # return the current digest as a string of hexadecimal digits
+    copy() # return a copy of the current hash object
+    ```
+    """
+    @property
+    def digest_size(self) -> int: ...
+    @property
+    def block_size(self) -> int: ...
+    @property
+    def name(self) -> str: ...
+    def copy(self) -> HashObject: ...
+    def digest(self) -> bytes: ...
+    def hexdigest(self) -> str: ...
+    def update(self, obj: Buffer, /) -> None: ...
+
 __all__ = [
     "StrPath", "DataExt", "TargetExt", "PathInput",
-    "RenameOperation", "ArchiveFormat", "SizeUnit"
+    "RenameOperation", "ArchiveFormat", "SizeUnit", "HashObject"
 ]
